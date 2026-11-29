@@ -54,7 +54,7 @@ The closing logo includes a sequential calligraphic ink reveal: “Just know… 
 
 `src/painted.css` applies the canvas texture and brush shapes to every page, navigation, inputs, buttons, prayer excerpts, reading dialog and footer. Arabic stays native text. The original generated canvas and exact prompt are saved in `artwork-originals/painted-canvas-v1.png` and `painted-canvas-v1.prompt.txt`. It was created with the built-in image-generation tool and compressed as `public/assets/painted-canvas-v1.webp`. The supplied logo remains unchanged in spelling and composition.
 
-# ijtaba
+# ijabah
 
 ## Accounts and cloud sync
 

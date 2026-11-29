@@ -54,10 +54,10 @@ function Navbar() {
           menuToggle.current?.focus();
         }
       }}>
-      <Link to="/" className="brand" aria-label="Ijtaba home">
-        <img src="/assets/ijabah-logo.webp" alt="" />
+      <Link to="/" className="brand" aria-label="Ijabah home">
+        <img src="/assets/ijabah-logo-desert-sky.jpg" alt="" />
         <span>
-          Ijtaba{!home && <small>ONE DUA AWAY</small>}
+          Ijabah{!home && <small>ONE DUA AWAY</small>}
         </span>
       </Link>
       <button
@@ -140,7 +140,7 @@ function Footer() {
   return (
     <footer className="desert-footer">
       <Link className="footer-brand" to="/">
-        Ijtaba
+        Ijabah
       </Link>
       <span>A little closer, one du’a at a time.</span>
       <span>Made for moments that matter.</span>
@@ -257,7 +257,7 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
         </Link>
       </section>
       <section className="purpose">
-        <span className="eyebrow">THE HEART OF IJTABA</span>
+        <span className="eyebrow">THE HEART OF IJABAH</span>
         <p>
           Making du’a should feel accessible,
           <br />
@@ -520,12 +520,12 @@ function About() {
           <i>Away.</i>
         </h1>
         <p className="lead">
-          Ijtaba was created around a simple belief: making du’a should feel
+          Ijabah was created around a simple belief: making du’a should feel
           accessible, intentional, and personal.
         </p>
         <p>
           Sometimes the words come easily. Sometimes we need somewhere to begin.
-          Ijtaba is a quiet space to discover meaningful supplications,
+          Ijabah is a quiet space to discover meaningful supplications,
           understand their meaning, and keep them close.
         </p>
         <p>
@@ -582,12 +582,12 @@ export default function App() {
         "/my-duas": "My Du’as",
         "/calendar": "Du’a Calendar",
         "/tahajjud": "Tahajjud",
-        "/about": "About Ijtaba",
-      }[location.pathname] || "One Dua Away") + " · Ijtaba";
+        "/about": "About Ijabah",
+      }[location.pathname] || "One Dua Away") + " · Ijabah";
   }, [location.pathname]);
   if (opening)
     return (
-      <Suspense fallback={<main className="section page" role="status">Opening Ijtaba…</main>}>
+      <Suspense fallback={<main className="section page" role="status">Opening Ijabah…</main>}>
         <Arrival
           onEnter={() => {
             setIntroPending(false);
