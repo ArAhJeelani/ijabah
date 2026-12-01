@@ -1,6 +1,6 @@
 .uplifters-page {
-  min-height: 75vh;
-  padding: clamp(2.5rem, 7vw, 6rem) clamp(1rem, 5vw, 4rem);
+  min-height: 100svh;
+  padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(2.5rem, 6vw, 5rem);
   color: #3e2c21;
   background: radial-gradient(ellipse at 50% 10%, #fbebd6, transparent 65%),
     linear-gradient(155deg, #f2dfc6, #d3ae8d);
@@ -9,6 +9,7 @@
 .uplifters-header {
   max-width: 40rem;
   margin-inline: auto;
+  padding-inline: 1rem;
   text-align: center;
 }
 
@@ -45,13 +46,33 @@
 
 .uplifter-action:hover { background: #fff0da; }
 
+.organizer-dialog:has(.uplifter-reel-preview) { animation: none; }
+
+.uplifter-reel-preview {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  width: min(100%, 25rem);
+}
+
+.uplifter-reel-preview iframe {
+  display: block;
+  width: 100%;
+  height: min(62dvh, 36rem);
+  border: 0;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.uplifter-reel-preview a { text-decoration: underline; }
+
 .uplifter-gallery {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(0.65rem, 2vw, 1.4rem);
-  max-width: 62rem;
+  width: 100%;
   margin: clamp(2rem, 5vw, 4rem) auto 0;
-  padding: 0;
+  padding: 0 clamp(0.85rem, 2vw, 2rem);
   list-style: none;
   isolation: isolate;
 }
@@ -114,38 +135,6 @@
   gap: 0.85rem;
 }
 
-.uplifter-verse {
-  width: 100%;
-  padding: clamp(1rem, 5vw, 2.5rem);
-  border: 1px solid #c69b73;
-  border-radius: 1rem;
-  background: #fff2dd;
-  color: #402b20;
-  text-align: center;
-}
-
-.uplifter-verse p {
-  font: 1.85rem/1.9 Amiri, "Traditional Arabic", serif;
-  margin: 0;
-}
-
-.uplifter-verse blockquote {
-  margin: 1rem 0;
-  font: 600 1.5rem/1.35 "Cormorant Garamond", Georgia, serif;
-}
-
-.uplifter-verse a { color: #68472d; text-decoration: underline; }
-
-.uplifter-featured img {
-  display: block;
-  max-width: 100%;
-  max-height: 61dvh;
-  width: auto;
-  height: auto;
-  border-radius: 0.85rem;
-  background: #211610;
-}
-
 .uplifter-flip-stage { perspective: 1100px; }
 
 .uplifter-flip {
@@ -193,14 +182,25 @@
   .uplifter-gallery li { animation: uplifter-arrive 450ms ease-out both; }
   .uplifter-gallery li:nth-child(even) { animation-delay: 75ms; }
   .uplifter-tile { transition: transform 240ms ease, box-shadow 240ms ease; }
-  .uplifter-tile:focus-visible { transform: scale(1.045); }
+  .uplifter-tile:focus-visible { transform: translateY(-0.5rem) scale(1.09); }
   .uplifter-tile:active { transform: scale(0.98); }
   .uplifter-flip { animation: uplifter-turn 560ms cubic-bezier(0.22, 0.65, 0.32, 1) both; }
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  button.uplifter-tile:hover { transform: translateY(-0.4rem) scale(1.045); }
+.uplifter-gallery li:focus-within { z-index: 2; }
+
+@media (hover: hover) {
+  .uplifter-gallery li:hover .uplifter-tile {
+    border-color: #fff8ec;
+    box-shadow: 0 15px 32px #70492b50;
+  }
   .uplifter-gallery li:hover, .uplifter-gallery li:focus-within { z-index: 2; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .uplifter-gallery li:hover .uplifter-tile {
+    transform: translateY(-0.6rem) rotate(0) scale(1.1);
+  }
 }
 
 @keyframes uplifter-arrive {

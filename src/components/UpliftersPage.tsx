@@ -5,7 +5,9 @@ import { uplifters, type Uplifter } from "../data/uplifters";
 import { OrganizerDialog } from "./OrganizerDialog";
 import "./uplifters.css";
 
-const featuredPhoto = "/assets/uplifters-featured.jpg";
+const tiktokId = "7467209957172120854";
+const tiktokUrl = `https://www.tiktok.com/@by_manni/video/${tiktokId}`;
+const tiktokEmbed = `https://www.tiktok.com/player/v1/${tiktokId}?controls=1&volume_control=1&force_muted=0&autoplay=0&description=0&music_info=0&rel=0`;
 
 function FloatingImageGallery({ onSelect }: { onSelect: (index: number) => void }) {
   return (
@@ -46,45 +48,40 @@ function FlippableReminderCard({ reminder, heading }: {
 
 export default function UpliftersPage() {
   const [selected, setSelected] = useState<number | null>(null);
-  const [featured, setFeatured] = useState<"sign" | "verse" | null>(null);
-  const lastFeatured = useRef<"sign" | "verse" | null>(null);
+  const [showVideo, setShowVideo] = useState(false);
   const reminderHeading = useRef<HTMLHeadingElement>(null);
+  const videoFrame = useRef<HTMLIFrameElement>(null);
   const close = () => setSelected(null);
-
-  function surprise() {
-    const showVerse = lastFeatured.current === null ? Math.random() < 0.5 : lastFeatured.current === "sign";
-    const next = showVerse ? "verse" : "sign";
-    lastFeatured.current = next;
-    setFeatured(next);
-  }
-
   return (
     <main className="uplifters-page">
       <header className="uplifters-header">
         <Link to="/discover" className="uplifters-back"><ArrowLeft size={16} aria-hidden="true" /> Discover</Link>
         <h1>Uplifters</h1>
         <p>For the moments when your heart feels tired, and you need a gentle reminder to keep turning back to Allah.</p>
-        <button type="button" className="uplifter-action" onClick={surprise} aria-haspopup="dialog">
+        <button type="button" className="uplifter-action" onClick={() => setShowVideo(true)} aria-haspopup="dialog">
           <Sparkles size={16} aria-hidden="true" /> Surprise Me
         </button>
       </header>
       <FloatingImageGallery onSelect={setSelected} />
-      {featured && (
-        <OrganizerDialog title="Your reminder" onClose={() => setFeatured(null)}>
+      {showVideo && (
+        <OrganizerDialog title="Your reminder" onClose={() => setShowVideo(false)}>
           <div className="uplifter-featured">
-            {featured === "sign" ? <>
-              <img src={featuredPhoto} alt="Ya Allah, I’m so tired, I need Your Kun Fayakun." />
+            <div className="uplifter-reel-preview">
+              <iframe
+                ref={videoFrame}
+                title="Islamic video reminder from TikTok"
+                src={tiktokEmbed}
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
               <button type="button" className="uplifter-action" onClick={() => {
-                setFeatured(null);
-                setSelected(0);
-              }}>Read the reflection <ArrowRight size={16} aria-hidden="true" /></button>
-            </> : (
-              <article className="uplifter-verse">
-                <p lang="ar" dir="rtl">قَالَ لَا تَخَافَآۖ إِنَّنِي مَعَكُمَآ أَسْمَعُ وَأَرَىٰ</p>
-                <blockquote>“Have no fear! I am with you, hearing and seeing.”</blockquote>
-                <a href="https://quran.com/20/46" target="_blank" rel="noreferrer">Surah Taha 20:46</a>
-              </article>
-            )}
+                videoFrame.current?.contentWindow?.postMessage(
+                  { "x-tiktok-player": true, type: "unMute" },
+                  "https://www.tiktok.com",
+                );
+              }}>Turn on sound</button>
+              <a href={tiktokUrl} target="_blank" rel="noopener noreferrer">Open on TikTok</a>
+            </div>
           </div>
         </OrganizerDialog>
       )}

@@ -10,18 +10,19 @@ const artwork = [
   "assets/dua-moments-dawn.jpg",
   "assets/dua-moments-rain.jpg",
   "assets/dua-moments-sunset.jpg",
-  "assets/ijabah-logo.webp",
+  "assets/ijabah-logo-desert-sky.jpg",
   "assets/night.webp",
   "assets/painted-canvas-v1.webp",
   "assets/sujood.webp",
   "assets/ummah-flags-painting.jpg",
+  "assets/uplifters-allahs-plan.jpg",
   "assets/uplifters-featured.jpg",
 ];
 
 export function offlineBuild() {
   let outputDirectory;
   return {
-    name: "ijtaba-offline",
+    name: "ijabah-offline",
     apply: "build",
     configResolved(config) {
       outputDirectory = resolve(config.root, config.build.outDir);
@@ -34,14 +35,14 @@ export function offlineBuild() {
         "index.html", "offline.html", "manifest.webmanifest",
         ...Object.keys(bundle).filter((file) => /\.(js|css)$/.test(file)),
         ...artwork,
-        ...profiles.filter((name) => name.endsWith(".png")).map((name) => `assets/dua-profiles/${name}`),
+        ...profiles.filter((name) => name.endsWith(".jpg")).map((name) => `assets/dua-profiles/${name}`),
         ...icons.filter((name) => name.endsWith(".png")).map((name) => `icons/${name}`),
       ])].sort();
       const hash = createHash("sha256").update(worker);
       const files = await Promise.all(paths.map((path) => readFile(resolve(outputDirectory, path))));
       paths.forEach((path, index) => hash.update(path).update("\0").update(files[index]));
       const version = hash.digest("hex").slice(0, 20);
-      const source = `const CACHE_NAME = "ijtaba-static-${version}";\nconst PRECACHE = ${JSON.stringify(paths.map((path) => `/${path}`))};\n${worker}`;
+      const source = `const CACHE_NAME = "ijabah-static-${version}";\nconst PRECACHE = ${JSON.stringify(paths.map((path) => `/${path}`))};\n${worker}`;
       await writeFile(resolve(outputDirectory, "sw.js"), source);
     },
   };

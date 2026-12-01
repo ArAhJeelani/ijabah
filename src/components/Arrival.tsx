@@ -67,7 +67,7 @@ export function Arrival({ onEnter }: { onEnter: () => void }) {
     >
       <div className="arrival-top">
         <span>
-          IJTABA
+          IJABAH
         </span>
         <button onClick={() => setLeaving(true)} disabled={leaving}>
           Skip introduction ↗
@@ -94,7 +94,7 @@ export function Arrival({ onEnter }: { onEnter: () => void }) {
             </>
           ) : (
             <div className="film-signature">
-              <img src="/assets/ijabah-logo.webp" alt="" />
+              <img src="/assets/ijabah-logo-desert-sky.jpg" alt="" />
               <h1>One Dua Away.</h1>
               <ClosingWriting elapsed={elapsed - 20000} reduced={!!reduced} />
               {reduced && (
@@ -112,7 +112,7 @@ export function Arrival({ onEnter }: { onEnter: () => void }) {
                   onClick={() => setLeaving(true)}
                   disabled={leaving}
                 >
-                  Enter Ijtaba <ArrowUpRight size={19} />
+                  Enter Ijabah <ArrowUpRight size={19} />
                 </button>
               )}
             </div>

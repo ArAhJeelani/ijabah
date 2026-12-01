@@ -1,5 +1,6 @@
 /* The Vite build supplies CACHE_NAME and PRECACHE before this script. */
-const cachePrefix = "ijtaba-static-";
+const cachePrefix = "ijabah-static-";
+const legacyCachePrefix = "ijtaba-static-";
 const staticPaths = new Set(PRECACHE);
 const appRoute = /^\/(?:discover(?:\/prophetic|\/when-to-make-dua|\/ummah|\/uplifters|\/profiles(?:\/[^/]+)?)?|login|signup|forgot-password|auth\/callback|account(?:\/password)?|my-duas|calendar|tahajjud|about)?\/?$/;
 
@@ -26,7 +27,8 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter((name) => name.startsWith(cachePrefix) && name !== CACHE_NAME)
+    await Promise.all(names.filter((name) => name !== CACHE_NAME &&
+      (name.startsWith(cachePrefix) || name.startsWith(legacyCachePrefix)))
       .map((name) => caches.delete(name)));
     await self.clients.claim();
   })());

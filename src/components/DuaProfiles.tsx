@@ -12,7 +12,7 @@ function ProfileIdentity({ profile, detail }: { profile: DuaProfile; detail?: bo
   return <div className="profile-identity">
     <img
       className="profile-avatar"
-      src={`/assets/dua-profiles/${profile.id}.png`}
+      src={`/assets/dua-profiles/${profile.id}.jpg`}
       alt=""
       width={160}
       height={160}
