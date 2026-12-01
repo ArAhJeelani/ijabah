@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from "react";
 import { ummahDua } from "../data/ummahDua";
 import { useCollection } from "../state/Collection";
-import { DiscoverSections } from "./DiscoverSections";
+import { Link } from "react-router-dom";
 import { ScheduleDialog } from "./ScheduleDialog";
 import "./ummah-reminder.css";
 
@@ -44,7 +44,7 @@ export default function UmmahReminderPage() {
   return (
     <main className="ummah-page">
       <header className="ummah-hero">
-        <DiscoverSections />
+        <Link className="ummah-back" to="/discover">← Discover</Link>
         <h1>{ummahDua.title}</h1>
         <p>When you turn to Allah with what is on your heart, make room for others in your du’a. Remember the people of Palestine, Congo, and Sudan.</p>
         <div className="ummah-actions">

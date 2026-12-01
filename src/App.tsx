@@ -18,7 +18,7 @@ import { TahajjudCalculator } from "./components/TahajjudCalculator";
 import "./components/arrival.css";
 import { DesertHero } from "./components/DesertHero";
 import { TodaysDua } from "./components/TodaysDua";
-import { DiscoverSections } from "./components/DiscoverSections";
+import { DiscoverReflections, DiscoverSections } from "./components/DiscoverSections";
 import { TahajjudEntrance } from "./components/TahajjudEntrance";
 import { TahajjudCollection } from './components/TahajjudCollection';
 import "./components/dua-calendar.css";
@@ -286,9 +286,10 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
   const calendarDay = new URLSearchParams(location.search).has("date") ? day : undefined;
   const library = prophetic ? duas.filter((dua) => dua.prophet) : duas;
   const categories = ["All", ...new Set(library.flatMap((d) => d.categories ?? [d.category]))];
+  const activeCategory = categories.includes(category) ? category : "All";
   const found = library.filter(
     (d) =>
-      (category === "All" || (d.categories ?? [d.category]).includes(category)) &&
+      (activeCategory === "All" || (d.categories ?? [d.category]).includes(activeCategory)) &&
       [
         d.title,
         d.prophet,
@@ -324,7 +325,8 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
         text={prophetic ? "Read and save supplications from the lives of the prophets in the Qur’an." : "Find a prayer to carry with you."}
       />
       <DiscoverSections />
-      <div className="library-controls">
+      {!prophetic && !calendarDay && <DiscoverReflections />}
+      <div className="library-controls discover-library-controls">
         <label className="search">
           <Search size={19} />
           <input
@@ -333,6 +335,12 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+        </label>
+        <label className="discover-category">
+          <span>Category</span>
+          <select value={activeCategory} onChange={(event) => setCategory(event.target.value)}>
+            {categories.map((option) => <option key={option} value={option}>{option === "All" ? "All categories" : option}</option>)}
+          </select>
         </label>
         <label className="checkbox">
           <input
@@ -354,18 +362,6 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
         </Link>
       </div>
       }
-      <div className="filters" aria-label="Filter by category">
-        {categories.map((x) => (
-          <button
-            key={x}
-            aria-pressed={category === x}
-            className={category === x ? "selected" : ""}
-            onClick={() => setCategory(x)}
-          >
-            {x}
-          </button>
-        ))}
-      </div>
       <p className="small" aria-live="polite">
         {found.length} {found.length === 1 ? "prayer" : "prayers"}
       </p>

@@ -31,7 +31,16 @@
   overflow-wrap: anywhere;
 }
 
-.ummah-page .filters, .ummah-actions {
+.ummah-back {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: #f1dec5;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.ummah-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -39,8 +48,7 @@
   margin: 1.5rem 0;
 }
 
-.ummah-page .ummah-actions .button,
-.ummah-page .filters[aria-label] a.button {
+.ummah-page .ummah-actions .button {
   min-height: 44px;
   padding: 0.6rem 1rem;
   border: 1px solid #dfc49f;
@@ -49,8 +57,7 @@
   text-align: center;
 }
 
-.ummah-page .ummah-actions > .button::before,
-.ummah-page .filters[aria-label] a.button::before {
+.ummah-page .ummah-actions > .button::before {
   content: "";
   background: #493226;
   border-radius: inherit;
@@ -58,13 +65,11 @@
   box-shadow: none;
 }
 
-.ummah-page .ummah-actions > .button:not(:disabled):hover,
-.ummah-page .filters[aria-label] a.button[aria-current="page"] {
+.ummah-page .ummah-actions > .button:not(:disabled):hover {
   color: #39261c;
 }
 
-.ummah-page .ummah-actions > .button:not(:disabled):hover::before,
-.ummah-page .filters[aria-label] a.button[aria-current="page"]::before {
+.ummah-page .ummah-actions > .button:not(:disabled):hover::before {
   background: #eed4b1;
 }
 

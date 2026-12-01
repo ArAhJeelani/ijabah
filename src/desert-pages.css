@@ -134,7 +134,7 @@
   background: var(--desert-sand);
 }
 
-.desert-pages :is(.search, .filters button, .filters[aria-label="Du’a library sections"] a, .result, .chosen-masjid) {
+.desert-pages :is(.search, .filters button, .result, .chosen-masjid) {
   border: 1px solid var(--desert-line);
   border-radius: 4px;
   background: var(--desert-paper);
@@ -145,34 +145,18 @@
   border-color: var(--desert-copper);
 }
 
-.desert-pages :is(.filters button, .filters a) {
+.desert-pages .filters button {
   min-height: 44px;
 }
 
-.desert-pages .filters[aria-label="Du’a library sections"] a {
-  padding: 9px 16px;
-  color: var(--desert-ink);
-}
-
-.desert-pages .filters[aria-label="Du’a library sections"] a::before {
-  content: none;
-}
-
-.desert-pages :is(.filters button, .filters[aria-label="Du’a library sections"] a):hover {
+.desert-pages .filters button:hover {
   border-color: var(--desert-copper);
 }
 
-.desert-pages :is(.filters button.selected, .filters[aria-label="Du’a library sections"] a[aria-current="page"]) {
+.desert-pages .filters button.selected {
   border-color: var(--desert-cocoa);
   background: var(--desert-cocoa);
   color: var(--desert-light);
-}
-
-/* Shared painted buttons render their fill on the pseudo-element. */
-.desert-pages .filters[aria-label="Du’a library sections"] a.button[aria-current="page"]::before {
-  content: "";
-  background: var(--desert-cocoa);
-  border-radius: inherit;
 }
 
 .desert-pages :is(.calculator form, .empty, .source-note) {

@@ -1,6 +1,7 @@
 ﻿import { ArrowDown, ArrowUpRight, CalendarDays, ChevronDown, FolderHeart, Moon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { introduction, visibleDuaMoments, type VisibleDuaMoment } from "../data/duaMoments";
+import { DiscoverSections } from "./DiscoverSections";
 import "./dua-moments.css";
 
 const dayMoments = visibleDuaMoments.filter((moment) => moment.group === "day");
@@ -51,6 +52,7 @@ export default function DuaMomentsPage() {
       </section>
 
       <div className="moments-shell">
+        <DiscoverSections />
         <section className="moments-day" id="through-the-day" aria-labelledby="moments-day-title">
           <header className="moments-heading">
             <h2 id="moments-day-title">Through the Day and Night</h2>
