@@ -1,8 +1,9 @@
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {CalendarDays,ChevronLeft,ChevronRight,Plus} from 'lucide-react';
 import {Link,useSearchParams} from 'react-router-dom';
 import {motion,useReducedMotion} from 'motion/react';
 import {useCollection} from '../state/Collection';
+import {useLocalMinute} from '../state/useLocalMinute';
 import type {ScheduledDua} from '../data/organizer';
 import {calendarDate,collectionDate,dateKey,fullDate} from '../utils/calendar';
 import {addDays,nextOccurrence,occursOn} from '../utils/schedules';
@@ -13,23 +14,7 @@ const monthLabel=new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'}
 const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
 function ArabicCalendarClock() {
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    let timer: number;
-    function update() {
-      window.clearTimeout(timer);
-      const current = new Date();
-      setNow(current);
-      timer = window.setTimeout(update, 60_000 - current.getTime() % 60_000);
-    }
-    update();
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, []);
+  const now = useLocalMinute();
 
   const clock = new Intl.DateTimeFormat("ar-u-nu-arab", {
     hour: "numeric",

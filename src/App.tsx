@@ -17,6 +17,7 @@ import { DuaCard } from "./components/DuaCard";
 import { TahajjudCalculator } from "./components/TahajjudCalculator";
 import "./components/arrival.css";
 import { DesertHero } from "./components/DesertHero";
+import { TodaysDua } from "./components/TodaysDua";
 import { DiscoverSections } from "./components/DiscoverSections";
 import { TahajjudEntrance } from "./components/TahajjudEntrance";
 import { TahajjudCollection } from './components/TahajjudCollection';
@@ -183,6 +184,7 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
           Replay the Three Ways intro
         </button>
       </section>
+      <TodaysDua />
       <section id="featured" className="section">
         <div className="section-top">
           <Heading

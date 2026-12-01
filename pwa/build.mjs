@@ -35,7 +35,7 @@ export function offlineBuild() {
         "index.html", "offline.html", "manifest.webmanifest",
         ...Object.keys(bundle).filter((file) => /\.(js|css)$/.test(file)),
         ...artwork,
-        ...profiles.filter((name) => name.endsWith(".png")).map((name) => `assets/dua-profiles/${name}`),
+        ...profiles.filter((name) => name.endsWith(".jpg")).map((name) => `assets/dua-profiles/${name}`),
         ...icons.filter((name) => name.endsWith(".png")).map((name) => `icons/${name}`),
       ])].sort();
       const hash = createHash("sha256").update(worker);
