@@ -147,6 +147,24 @@
   font: 500 clamp(1.55rem, 4vw, 2.25rem)/1.2 var(--font-display);
 }
 .dawn-preview input:focus-visible { outline: none; }
+.dawn-preview-entry { position: relative; }
+.dawn-preview-entry:has(.dawn-preview-caret) input { caret-color: transparent; }
+.dawn-preview-caret {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  width: 2px;
+  height: clamp(1.55rem, 4vw, 2.25rem);
+  transform: translateY(-50%);
+  background: #efbf87;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dawn-preview-caret { animation: dawn-preview-blink 1.05s step-end infinite; }
+}
+
+@keyframes dawn-preview-blink { 50% { opacity: 0; } }
 .dawn-preview form:focus-within h1 { color: #ffe0b6; }
 
 @media (max-width: 600px) {

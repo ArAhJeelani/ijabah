@@ -79,8 +79,11 @@ export function WelcomePreview() {
     <main className="dawn-preview" aria-labelledby="dawn-preview-title">
       <form onSubmit={play}>
         <h1 id="dawn-preview-title"><label htmlFor="dawn-preview-name">What’s your name?</label></h1>
-        <input id="dawn-preview-name" autoFocus autoComplete="given-name" enterKeyHint="go" maxLength={80} required
-          value={name} onChange={(event) => setName(event.target.value)} />
+        <div className="dawn-preview-entry">
+          <input id="dawn-preview-name" autoFocus autoComplete="given-name" enterKeyHint="go" maxLength={80} required
+            value={name} onChange={(event) => setName(event.target.value)} />
+          {!name && <span className="dawn-preview-caret" aria-hidden="true" />}
+        </div>
       </form>
     </main>
   );
