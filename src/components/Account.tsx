@@ -5,6 +5,7 @@ import { supabase } from "../state/supabase";
 import { exchangeAuthCallback, profileFirstName, submitAuth, type AuthMode } from "../state/authProtocol";
 import { useAuth } from "../state/Auth";
 import { useCollection } from "../state/Collection";
+import { preloadDawnIntro } from "./AuthWelcome";
 import "./account.css";
 
 const copy = {
@@ -52,6 +53,7 @@ function FirstNamePrompt({ onContinue }: { onContinue: (name: string) => void })
 }
 
 export function AuthForm({ mode }: { mode: AuthMode }) {
+  if (mode === "login" || mode === "signup") preloadDawnIntro();
   const { session, loading } = useAuth();
   const navigate = useNavigate();
   const [show, setShow] = useState(false);
