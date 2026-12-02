@@ -102,7 +102,7 @@ export function OrganizerBackupPanel({onRestored}:{onRestored:()=>void}){
 
   return <section className="personal-section" aria-labelledby="organizer-backup-heading">
     <h2 id="organizer-backup-heading">Backup &amp; recovery</h2>
-    <p className="small">{cloud ? 'Import replaces the account organizer and uploads the replacement to Supabase.' : 'Clearing browser data can erase your organizer.'} Keep backups in a private place. The JSON file contains private data in plain text.</p>
+    <p className="small">{cloud ? 'Import replaces the saved prayers, collections, and schedules in your account.' : 'Clearing browser data can erase your organizer.'} Keep backups in a private place. The JSON file contains private data in plain text.</p>
     <div className="organizer-actions">
       <button type="button" className="button outline" onClick={exportCurrent}>Export My Data</button>
       <button ref={importButton} type="button" className="button outline" aria-disabled={reading} onClick={()=>{if(!reading)fileInput.current?.click()}}>Import Backup</button>

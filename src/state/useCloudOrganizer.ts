@@ -2,6 +2,7 @@
 import type { OrganizerData } from "../data/organizer";
 import { emptyData } from "./organizerStorage";
 import { readCloud, writeCloud, type CloudSnapshot } from "./cloudRepository";
+import { hasOrganizerData } from "./cloudProtocol";
 
 type Status = "loading" | "saved" | "syncing" | "load-error" | "write-error" | "conflict";
 type Pending = { data: OrganizerData; mutationId: string };
@@ -98,10 +99,16 @@ export function useCloudOrganizer(owner: string | undefined) {
     return true;
   }
 
+  function importGuest(guest: OrganizerData) {
+    if (running.current || confirmed.current?.revision !== 0 || hasOrganizerData(desired.current)) return false;
+    return update(() => guest);
+  }
+
   return {
     owner, data, state, update, ready: confirmed.current !== null && !blocked.current,
     hasPending,
-    canImport: confirmed.current?.revision === 0,
+    canImport: state === "saved" && confirmed.current?.revision === 0 && !hasOrganizerData(data),
+    importGuest,
     retry: () => void flush(),
     discardRecovery: () => { if (owner) recoveryByOwner.delete(owner); },
     reload: () => {

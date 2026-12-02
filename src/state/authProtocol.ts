@@ -6,20 +6,28 @@ type Auth = Pick<SupabaseClient["auth"],
 
 export type AuthMode = "login" | "signup" | "forgot" | "password";
 
-export async function submitAuth(auth: Auth, mode: AuthMode, origin: string, email: string, password: string) {
+export function profileFirstName(displayName: unknown) {
+  return typeof displayName === "string" ? displayName.trim().split(/\s+/)[0] : "";
+}
+
+export async function submitAuth(auth: Auth, mode: AuthMode, origin: string, email: string, password: string, firstName = "") {
   const callback = new URL("/auth/callback", origin);
   if (mode === "login") {
     const result = await auth.signInWithPassword({ email, password });
-    if (!result.error) return { path: "/account" };
+    if (!result.error) return { path: "/" };
     return { error: result.error.code === "email_not_confirmed"
       ? "Confirm your email before signing in."
       : "Sign-in failed. Check your email and password and try again." };
   }
   if (mode === "signup") {
-    const result = await auth.signUp({ email, password, options: { emailRedirectTo: callback.href } });
+    const name = firstName.trim();
+    if (!name || name.length > 80) return { error: "Enter a first name of up to 80 characters." };
+    const result = await auth.signUp({
+      email, password, options: { emailRedirectTo: callback.href, data: { display_name: name } },
+    });
     if (result.error) return { error: "Account creation failed. Check your email and choose a stronger password, or try again later." };
     return result.data.session
-      ? { path: "/account" }
+      ? { path: "/" }
       : { status: "Check your inbox for a confirmation link. You can sign in after confirming your email." };
   }
   if (mode === "forgot") {
@@ -43,10 +51,10 @@ export async function exchangeAuthCallback(auth: Auth, search: string) {
   if (tokenHash && (type === "email" || type === "recovery")) {
     const result = await auth.verifyOtp({ token_hash: tokenHash, type });
     if (result.error) throw new Error("Invalid account link.");
-    return type === "recovery" ? "/account/password" : "/account";
+    return type === "recovery" ? "/account/password" : "/";
   }
   if (!code) throw new Error("Invalid account link.");
   const result = await auth.exchangeCodeForSession(code);
   if (result.error) throw new Error("Invalid account link.");
-  return params.get("flow") === "recovery" ? "/account/password" : "/account";
+  return params.get("flow") === "recovery" ? "/account/password" : "/";
 }

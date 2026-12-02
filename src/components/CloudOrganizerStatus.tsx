@@ -1,5 +1,6 @@
-﻿import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { OrganizerDialog } from "./OrganizerDialog";
 import { useCollection } from "../state/Collection";
 import { hasOrganizerData } from "../state/cloudProtocol";
 import { readOrganizerStorage } from "../state/organizerBackup";
@@ -9,35 +10,53 @@ import "./account.css";
 const migrationOwnerKey = "ijabah.organizer.migration-owner";
 
 const messages = {
-  loading: "Loading your account organizer…",
-  saved: "Organizer saved to your account.",
-  syncing: "Syncing changes to your account…",
-  "load-error": "Could not load your account organizer. Try again to enable editing.",
+  loading: "Loading your saved du’as…",
+  saved: "Your du’as are saved to your account.",
+  syncing: "Saving your du’as to your account…",
+  "load-error": "We couldn’t load your saved du’as. Please try again.",
   "write-error": "Changes are still in this tab. Retry syncing or export a backup before closing it.",
   conflict: "Another device changed your organizer. Export your changes before loading the newer account copy.",
 };
 
 export function CloudOrganizerStatus() {
   const { cloud } = useCollection();
-  const [declined, setDeclined] = useState(false);
+  const { pathname } = useLocation();
+  const inAuthFlow = ["/login", "/signup", "/forgot-password", "/auth/callback", "/account/password"].includes(pathname);
+  return cloud?.owner ? <OrganizerStatus key={cloud.owner} cloud={cloud} offerAllowed={!inAuthFlow} /> : null;
+}
+
+type Cloud = NonNullable<ReturnType<typeof useCollection>["cloud"]>;
+
+function OrganizerStatus({ cloud, offerAllowed }: { cloud: Cloud; offerAllowed: boolean }) {
+  const dismissKey = `ijabah.organizer.migration-dismissed.${cloud.owner}`;
+  const [declined, setDeclined] = useState(() => {
+    try { return sessionStorage.getItem(dismissKey) === "1"; } catch { return false; }
+  });
+  const [importedData, setImportedData] = useState<typeof cloud.data | null>(null);
+  const importSucceeded = cloud.state === "saved" && cloud.data === importedData;
+  useEffect(() => {
+    if (!importSucceeded) return;
+    const timer = window.setTimeout(() => setImportedData(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [importSucceeded]);
   const [problem, setProblem] = useState("");
   const [guest] = useState(() => {
-    if (!cloud) return null;
     try {
       const owner = localStorage.getItem(migrationOwnerKey);
       if (owner && owner !== cloud.owner) return null;
     } catch { return null; }
     return readOrganizerStorage(() => localStorage, duas);
   });
-  if (!cloud) return null;
-  let browserOwner: string | null;
-  try { browserOwner = localStorage.getItem(migrationOwnerKey); }
-  catch { browserOwner = null; }
-  const showOffer = (!browserOwner || browserOwner === cloud.owner) && !declined && guest?.status === "ready" && hasOrganizerData(guest.data) && cloud.state === "saved";
-  const emptyCloud = cloud.canImport;
+  const showOffer = offerAllowed && !declined && cloud.canImport &&
+    guest?.status === "ready" && hasOrganizerData(guest.data);
+
+  function dismiss() {
+    setDeclined(true);
+    try { sessionStorage.setItem(dismissKey, "1"); } catch { /* Dismiss for this visit. */ }
+  }
 
   function importGuest() {
-    if (!cloud || cloud.state !== "saved" || !cloud.canImport || guest?.status !== "ready") return;
+    if (!showOffer || guest?.status !== "ready" || !cloud.owner) return;
     setProblem("");
     const latest = readOrganizerStorage(() => localStorage, duas);
     if (latest.status !== "ready" || latest.raw !== guest.raw) {
@@ -50,30 +69,36 @@ export function CloudOrganizerStatus() {
         setProblem("This browser organizer was already assigned to another account.");
         return;
       }
-      if (!cloud.owner) return;
       localStorage.setItem(migrationOwnerKey, cloud.owner);
-      if (cloud.update(() => latest.data)) setDeclined(true);
+      if (cloud.importGuest(latest.data)) {
+        setImportedData(latest.data);
+      } else {
+        if (!previous) localStorage.removeItem(migrationOwnerKey);
+        setProblem("Your account already has changes. Your original du’as are still on this device.");
+      }
     } catch {
       setProblem("Browser storage is unavailable. Export your guest organizer before trying again.");
     }
   }
 
-  return <aside className="cloud-organizer" aria-label="Account synchronization">
+  return <>
+    {(cloud.state !== "saved" || importSucceeded) && <aside className="cloud-organizer" aria-label="Saved du’as">
     <p role="status">{messages[cloud.state]}</p>
     {cloud.state === "write-error" && <button className="underlined" onClick={cloud.retry}>Retry sync</button>}
     {(cloud.state === "load-error" || cloud.state === "conflict") && <button className="underlined" onClick={() => {
       if (!cloud.hasPending || window.confirm("Load the account copy and discard the unsynced changes in this tab?")) cloud.reload();
     }}>{cloud.state === "conflict" ? "Load account copy" : "Retry loading"}</button>}
     {cloud.hasPending && <p><Link to="/my-duas#organizer-backup-heading">Export a recovery backup</Link></p>}
-    {showOffer && <>
-      <h2>Save your existing du’as to your account</h2>
-      <p>{guest.data.ids.length} saved du’as, {guest.data.personal.length} personal du’as, {guest.data.collections.length} collections, and {guest.data.schedules.length} schedules. Calendar selections and followed profiles are included.</p>
-      <p>Your original stays in this browser. {emptyCloud
-        ? "Confirm to upload this copy to Supabase."
-        : "Your account already has an organizer. Both copies are preserved. To export the browser copy, sign out and open Backup & recovery in My Du’as."}</p>
-      {emptyCloud && <button className="button" onClick={importGuest}>Save to my account</button>}
-      <button className="underlined" onClick={() => setDeclined(true)}>Not now</button>
-    </>}
-    {problem && <p role="alert">{problem}</p>}
-  </aside>;
+    </aside>}
+    {showOffer && <OrganizerDialog title="Bring your du’as with you." onClose={dismiss}>
+      <div className="account-migration">
+        <p>Save the du’as, collections, and schedules from this device to your account so you can return to them when you sign in. Your original copy stays here.</p>
+        <div className="account-actions">
+          <button className="account-action" type="button" onClick={importGuest}>Save my du’as</button>
+          <button className="account-action account-action-secondary" type="button" onClick={dismiss}>Maybe later</button>
+        </div>
+        {problem && <p className="account-notice account-notice-error" role="alert">{problem}</p>}
+      </div>
+    </OrganizerDialog>}
+  </>;
 }

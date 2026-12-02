@@ -19,6 +19,7 @@ test("migration preserves personal IDs and relationships through the existing ba
   data.memberships.push({ collectionId: "group", duaId: id });
   data.days["2026-11-24"] = [id];
   assert.equal(hasOrganizerData(emptyData()), false);
+  assert.equal(hasOrganizerData({ ...emptyData(), savedAt: { goodness: "2026-11-24T00:00:00Z" } }), false);
   assert.equal(hasOrganizerData(data), true);
   const migrationCopy = parseOrganizerBackup(exportOrganizerBackup(data), catalog);
   assert.deepEqual(migrationCopy, data);

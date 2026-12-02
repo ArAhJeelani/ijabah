@@ -3,7 +3,6 @@ import {CalendarDays,ChevronLeft,ChevronRight,Plus} from 'lucide-react';
 import {Link,useSearchParams} from 'react-router-dom';
 import {motion,useReducedMotion} from 'motion/react';
 import {useCollection} from '../state/Collection';
-import {useLocalMinute} from '../state/useLocalMinute';
 import type {ScheduledDua} from '../data/organizer';
 import {calendarDate,collectionDate,dateKey,fullDate} from '../utils/calendar';
 import {addDays,nextOccurrence,occursOn} from '../utils/schedules';
@@ -12,23 +11,6 @@ import {ScheduleDialog} from './ScheduleDialog';
 import {ScheduleEntry} from './ScheduleEntry';
 const monthLabel=new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'});
 const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-
-function ArabicCalendarClock() {
-  const now = useLocalMinute();
-
-  const clock = new Intl.DateTimeFormat("ar-u-nu-arab", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(now);
-
-  return (
-    <div className="daily-local-clock" lang="ar" dir="rtl">
-      <span>التوقيت المحلي</span>
-      <time dateTime={now.toISOString()}>{clock}</time>
-    </div>
-  );
-}
 
 export function DuaCalendar(){
   const [params,setParams]=useSearchParams(),c=useCollection(),reduced=useReducedMotion();
@@ -43,7 +25,6 @@ export function DuaCalendar(){
   const rangeKey=view==='month'?`${year}-${month}`:dates[0];
   function navigate(delta:number){select(view==='week'?addDays(day,delta*7):dateKey(calendarDate(year,month+delta,1)))}
   return <main className="section page daily-page"><div className="section-heading"><span className="eyebrow">A GENTLE INVITATION TO RETURN</span><h2>My Du’a Calendar</h2><p>Your prayers, in your own time. Invitations to remember, never obligations.</p><p className="small">Local clock time · {Intl.DateTimeFormat().resolvedOptions().timeZone}. No notifications are sent.</p></div>
-    <ArabicCalendarClock />
     <div className="calendar-toolbar"><div className="collection-tabs" aria-label="Calendar view">{(['month','week'] as const).map(v=><button key={v} aria-pressed={view===v} className={view===v?'selected':''} onClick={()=>setView(v)}>{v==='month'?'Month':'Week'}</button>)}</div><div className="calendar-schedule-actions"><Link className="underlined" to="/discover/profiles">Browse Du’a Profiles ↗</Link><button className="button" disabled={!c.items.length&&!c.data.collections.length} onClick={()=>setAdding(true)}><Plus size={16}/> Schedule du’a</button></div></div>
     {!c.items.length&&!c.data.collections.length&&<p className="small">Save a du’a to get started. <Link className="underlined" to="/discover">Browse the library ↗</Link></p>}
     <div className="daily-layout"><section className="daily-calendar" aria-label="Choose a date"><div className="daily-month"><button aria-label={view==='month'?'Previous month':'Previous week'} disabled={year<=1} onClick={()=>navigate(-1)}><ChevronLeft size={20}/></button><h3 aria-live="polite">{view==='month'?monthLabel.format(selected):`${new Date(dates[0]+'T12:00:00').toLocaleDateString()} – ${new Date(dates[6]+'T12:00:00').toLocaleDateString()}`}</h3><button aria-label={view==='month'?'Next month':'Next week'} disabled={year>=9998} onClick={()=>navigate(1)}><ChevronRight size={20}/></button></div>

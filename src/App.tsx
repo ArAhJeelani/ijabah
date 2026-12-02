@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   BookOpen,
@@ -26,6 +26,8 @@ import { collectionDate, dateKey, fullDate } from "./utils/calendar";
 import { supabase } from "./state/supabase";
 import { useAuth } from "./state/Auth";
 import { AuthCallback, AuthForm, AccountPage } from "./components/Account";
+import { AuthWelcome, WelcomePreview } from "./components/AuthWelcome";
+import { profileFirstName } from "./state/authProtocol";
 import { CloudOrganizerStatus } from "./components/CloudOrganizerStatus";
 import { useOnline } from "./state/useOnline";
 
@@ -554,7 +556,32 @@ export default function App() {
   });
   const introStarted = useRef(false);
   const location = useLocation(), c = useCollection();
-  const opening = location.pathname === "/" && introPending;
+  const { loading, session } = useAuth();
+  const navigate = useNavigate();
+  const [welcoming, setWelcoming] = useState(false);
+  const previewingWelcome = import.meta.env.DEV && new URLSearchParams(location.search).get("preview") === "welcome";
+  const finishWelcome = useCallback(() => setWelcoming(false), []);
+  const welcomeRequested = location.pathname === "/" && location.state?.authWelcome === true;
+  const [checkingEntry, setCheckingEntry] = useState(location.pathname === "/");
+  const checkSignup = Boolean(supabase) && checkingEntry && location.pathname === "/";
+  const showWelcome = Boolean(session) && location.pathname === "/" && (welcomeRequested || welcoming);
+  const opening = location.pathname === "/" && introPending && !previewingWelcome && !welcomeRequested && !showWelcome &&
+    !(checkSignup && (loading || !session));
+  useEffect(() => {
+    if (!welcomeRequested || loading) return;
+    if (session) {
+      setWelcoming(true);
+      setIntroPending(false);
+      try { localStorage.setItem(introSeenKey, "1"); } catch { /* Continue with the in-memory preference. */ }
+    }
+    navigate("/", { replace: true, state: null });
+  }, [welcomeRequested, loading, session, navigate]);
+  useEffect(() => {
+    if (location.pathname !== "/") {
+      setCheckingEntry(false);
+      setWelcoming(false);
+    }
+  }, [location.pathname]);
   useEffect(() => {
     if (opening) {
       introStarted.current = true;
@@ -580,9 +607,18 @@ export default function App() {
         "/my-duas": "My Du’as",
         "/calendar": "Du’a Calendar",
         "/tahajjud": "Tahajjud",
+        "/signup": "Create an account",
         "/about": "About Ijabah",
       }[location.pathname] || "One Dua Away") + " · Ijabah";
   }, [location.pathname]);
+  if (previewingWelcome)
+    return <WelcomePreview />;
+  if (checkSignup && loading)
+    return <main className="section page" role="status">Checking your session…</main>;
+  if (checkSignup && !session)
+    return <Navigate to="/signup" replace />;
+  if (welcomeRequested && loading)
+    return <main className="section page" role="status">Opening Ijabah…</main>;
   if (opening)
     return (
       <Suspense fallback={<main className="section page" role="status">Opening Ijabah…</main>}>
@@ -596,11 +632,12 @@ export default function App() {
     );
   return (
     <>
+      <div className="app-content" inert={showWelcome}>
       <a className="skip-link" href="#content">
         Skip to content
       </a>
       <Navbar />
-      <CloudOrganizerStatus />
+      {!showWelcome && <CloudOrganizerStatus />}
       {!online && <div className="offline-notice" role="status">You’re offline. City prayer times and external links require a connection.</div>}
       {c.storageError && (
         <div role="alert" className="storage-warning">
@@ -651,6 +688,8 @@ export default function App() {
       </div>
       <Footer />
       <CollectionFeedback />
+      </div>
+      {showWelcome && <AuthWelcome firstName={profileFirstName(session?.user.user_metadata.display_name)} onDone={finishWelcome} />}
     </>
   );
 }

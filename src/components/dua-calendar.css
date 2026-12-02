@@ -144,24 +144,3 @@
 @media (prefers-reduced-motion: reduce) {
   .daily-date { transition: none; }
 }
-.daily-local-clock {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.85rem;
-  max-width: 100%;
-  padding: 0.4rem 1rem;
-  border: 1px solid #bd947955;
-  border-radius: 999px;
-  background: #fff9ef;
-  color: #603a29;
-  font-family: Amiri, serif;
-}
-
-.daily-local-clock span { font-size: 1rem; }
-.daily-local-clock time {
-  font-size: 1.75rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-

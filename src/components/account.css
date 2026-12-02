@@ -24,7 +24,134 @@
   font: 500 clamp(2.8rem, 6vw, 5rem)/.97 "Cormorant Garamond", Georgia, serif;
 }
 .account-content p { margin: .8rem 0; }
-.account-content > p:first-of-type { color: var(--desert-muted); }
+.account-content > p:first-of-type {
+  color: var(--desert-muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.account-section {
+  margin-top: 1.25rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--desert-line);
+  border-radius: 0.9rem;
+  background: var(--desert-paper);
+  box-shadow: var(--desert-shadow);
+}
+
+.desert-pages .account-section h2 {
+  margin: 0 0 0.6rem;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  color: var(--desert-cocoa);
+}
+
+.account-section .account-form { margin-bottom: 0; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+.account-name-step { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 1rem; }
+.account-name-step button { min-height: 44px; }
+
+.account-action,
+.account-content a.account-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--desert-cocoa);
+  border-radius: 0.5rem;
+  background: var(--desert-cocoa);
+  color: var(--desert-light);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.account-action:hover:not(:disabled),
+.account-content a.account-action:hover {
+  background: var(--desert-accent);
+  color: var(--desert-light);
+}
+
+.account-action.account-action-secondary,
+.account-content a.account-action-secondary {
+  border-color: var(--desert-line);
+  background: var(--desert-linen);
+  color: var(--desert-ink);
+}
+
+.account-action.account-action-secondary:hover:not(:disabled),
+.account-content a.account-action-secondary:hover {
+  background: var(--desert-sand);
+  color: var(--desert-ink);
+}
+
+.account-notice {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--desert-line);
+  border-inline-start: 3px solid var(--desert-copper);
+  border-radius: 0.5rem;
+  background: var(--desert-paper);
+  color: var(--desert-ink);
+}
+
+.account-notice-error { border-inline-start-color: #9b382b; }
+.account-migration .account-actions { margin-top: 1rem; }
+
+.organizer-dialog:has(.account-migration) {
+  max-width: min(32rem, calc(100% - 1.5rem));
+  border-color: var(--desert-line);
+  background: var(--desert-paper);
+  color: var(--desert-ink);
+}
+
+.account-welcome {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 100svh;
+  padding: 2rem clamp(1rem, 6vw, 4rem);
+  background:
+    linear-gradient(#1d130d30, #1d130da6 55%, #1d130d87),
+    #302016 url("/assets/desert-dua-hero-prayer-mat-1000.jpg") 65% center / cover;
+  color: #fff4e4;
+  text-align: center;
+}
+
+.account-welcome-copy { max-width: 48rem; text-shadow: 0 2px 14px #1d130d; }
+
+.account-welcome h1 {
+  margin: 0 0 0.65rem;
+  font: 500 clamp(2.4rem, 6vw, 5rem)/1.08 "Cormorant Garamond", Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+.account-welcome-arabic {
+  margin-bottom: clamp(0.9rem, 3vw, 1.7rem);
+  color: #edc79d;
+  font: 400 clamp(1.8rem, 5vw, 3.3rem)/1.75 Amiri, serif;
+}
+
+.account-welcome-tagline { margin-bottom: 0; font-size: 1rem; }
+.account-welcome-continue {
+  position: absolute;
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
+  inset-inline-end: max(1rem, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 0 0.7rem;
+  color: #fff4e4;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.account-welcome :focus-visible { outline-color: #edc79d; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .account-welcome-copy { animation: account-welcome-appear 0.5s ease-out both; }
+}
+
+@keyframes account-welcome-appear {
+  from { opacity: 0; }
+}
+
 .account-form, .account-form fieldset { display: grid; gap: .8rem; min-width: 0; }
 .account-form { margin-block: 1.4rem; }
 .account-form fieldset { border: 0; padding: 0; margin: 0; }
