@@ -25,46 +25,29 @@ function AccountLayout({ title, text, children }: { title: string; text?: string
   </main>;
 }
 
-export function FirstNamePrompt({ onContinue, onSkip }: {
-  onContinue: (name: string) => void | Promise<void>;
-  onSkip?: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
+function FirstNamePrompt({ onContinue }: { onContinue: (name: string) => void }) {
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get("firstName") ?? "").trim();
     if (!name || name.length > 80) {
       setError("Enter a first name of up to 80 characters.");
       return;
     }
-    setBusy(true);
-    setError("");
-    try {
-      await onContinue(name);
-    } catch {
-      setError("We couldn’t save your name. Please try again.");
-    } finally {
-      setBusy(false);
-    }
+    onContinue(name);
   }
 
   return <AccountLayout title="What is your name?" text="So we can greet you by name.">
     <form className="account-form" onSubmit={submit}>
-      <fieldset disabled={busy}>
-        <label>First name<input name="firstName" autoComplete="given-name" maxLength={80} required /></label>
-        <div className="account-actions">
-          <button type="submit" className="account-action">{busy ? "Saving name…" : "Continue"}</button>
-          {onSkip && <button type="button" className="account-action account-action-secondary" onClick={onSkip}>Skip for now</button>}
-        </div>
-      </fieldset>
+      <label>First name<input name="firstName" autoComplete="given-name" maxLength={80} required /></label>
+      <button type="submit" className="account-action">Continue</button>
     </form>
     {error && <p className="account-notice account-notice-error" role="alert">{error}</p>}
-    {!onSkip && <nav className="account-links" aria-label="Account options">
+    <nav className="account-links" aria-label="Account options">
       <Link to="/login">Already have an account? Sign in</Link>
       <Link to="/discover">Browse du’as</Link>
-    </nav>}
+    </nav>
   </AccountLayout>;
 }
 

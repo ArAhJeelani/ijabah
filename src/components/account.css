@@ -1,4 +1,4 @@
-﻿.account-page {
+.account-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   min-height: 75svh;
@@ -102,55 +102,104 @@
   color: var(--desert-ink);
 }
 
+.app-content { display: contents; }
+
 .account-welcome {
-  position: relative;
   display: grid;
-  align-content: center;
-  justify-items: center;
   min-height: 100svh;
-  padding: 2rem clamp(1rem, 6vw, 4rem);
-  background:
-    linear-gradient(#1d130d30, #1d130da6 55%, #1d130d87),
-    #302016 url("/assets/desert-dua-hero-prayer-mat-1000.jpg") 65% center / cover;
-  color: #fff4e4;
+  place-items: center;
+  padding: 2rem clamp(1.2rem, 6vw, 4rem);
+  color: var(--desert-light);
   text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 42%, #24160ee8, #1b110af7),
+    var(--desert-night) url("/assets/desert-dua-hero-prayer-mat-1000.jpg") center / cover;
 }
 
-.account-welcome-copy { max-width: 48rem; text-shadow: 0 2px 14px #1d130d; }
+.account-welcome-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  min-height: 0;
+  overflow: auto;
+}
+
+.account-welcome-copy { width: min(100%, 44rem); }
+
+.account-welcome-logo {
+  display: block;
+  width: clamp(3.5rem, 9vw, 4.75rem);
+  height: auto;
+  margin: 0 auto clamp(1.65rem, 5vw, 2.65rem);
+  border-radius: 50%;
+}
 
 .account-welcome h1 {
-  margin: 0 0 0.65rem;
-  font: 500 clamp(2.4rem, 6vw, 5rem)/1.08 "Cormorant Garamond", Georgia, serif;
+  margin: 0 0 0.85rem;
+  font: 500 clamp(2.25rem, 5.5vw, 4.1rem)/1.08 var(--font-display);
   overflow-wrap: anywhere;
 }
 
-.account-welcome-arabic {
-  margin-bottom: clamp(0.9rem, 3vw, 1.7rem);
-  color: #edc79d;
-  font: 400 clamp(1.8rem, 5vw, 3.3rem)/1.75 Amiri, serif;
+/* The heading receives programmatic focus. Interactive controls keep their rings. */
+.account-welcome h1:focus { outline: none; }
+
+.account-welcome-typing { display: grid; }
+.account-welcome-typing span { grid-area: 1 / 1; }
+.account-welcome-typing span:first-child { visibility: hidden; }
+
+.account-welcome-subtitle {
+  margin: 0;
+  color: #ebd8c5;
+  font-size: clamp(0.9rem, 2.4vw, 1.05rem);
+  line-height: 1.65;
 }
 
-.account-welcome-tagline { margin-bottom: 0; font-size: 1rem; }
-.account-welcome-continue {
-  position: absolute;
-  inset-block-end: max(1rem, env(safe-area-inset-bottom));
-  inset-inline-end: max(1rem, env(safe-area-inset-right));
+.account-welcome-tagline {
+  margin: clamp(1.6rem, 4vw, 2.6rem) 0 0;
+  color: var(--desert-gold);
+  font: italic 500 1rem/1.4 var(--font-display);
+  letter-spacing: 0.1em;
+}
+
+.account-preview-name { width: min(100%, 22rem); }
+.account-preview-name label { display: block; margin: 1.5rem 0 0.45rem; }
+.account-preview-name input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #bf9a75;
+  border-radius: 0.4rem;
+  background: #2f2118;
+  color: var(--desert-light);
+  font-size: 1rem;
+}
+
+.account-preview-name button {
   min-height: 44px;
-  padding: 0 0.7rem;
-  color: #fff4e4;
+  margin-top: 0.9rem;
+  padding: 0 0.75rem;
+  color: var(--desert-gold);
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }
 
-.account-welcome :focus-visible { outline-color: #edc79d; }
+.account-preview-name :focus-visible { outline-color: var(--desert-gold); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .account-welcome-copy { animation: account-welcome-appear 0.5s ease-out both; }
+  .account-welcome-overlay {
+    animation: welcome-background-in 0.65s ease-out both, welcome-out 0.55s 6.45s ease-in forwards;
+  }
+  .account-welcome-logo { animation: welcome-background-in 0.55s 0.15s ease-out both; }
+  .account-welcome-copy h1 { animation: welcome-copy-in 0.55s 0.43s ease-out both; }
+  .account-welcome-copy .account-welcome-typing { animation: none; }
+  .account-welcome-subtitle { animation: welcome-copy-in 0.52s 0.75s ease-out both; }
+  .account-welcome-tagline { animation: welcome-background-in 0.5s 1.03s ease-out both; }
+  .account-preview-name h1 { animation: none; }
 }
 
-@keyframes account-welcome-appear {
-  from { opacity: 0; }
-}
+@keyframes welcome-background-in { from { opacity: 0; } }
+@keyframes welcome-copy-in { from { opacity: 0; transform: translateY(5px); } }
+@keyframes welcome-out { to { opacity: 0; } }
 
 .account-form, .account-form fieldset { display: grid; gap: .8rem; min-width: 0; }
 .account-form { margin-block: 1.4rem; }

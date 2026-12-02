@@ -182,9 +182,16 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
             Qur’an 40:60 ↗
           </a>
         </p>
-        <button type="button" className="desert-replay" onClick={onReplayIntro}>
-          Replay the Three Ways intro
-        </button>
+        <div className="desert-intro-actions">
+          <button type="button" className="desert-replay" onClick={onReplayIntro}>
+            Replay the Three Ways intro
+          </button>
+          {import.meta.env.DEV && (
+            <Link className="desert-replay" to="/?preview=welcome">
+              Preview welcome
+            </Link>
+          )}
+        </div>
       </section>
       <TodaysDua />
       <section id="featured" className="section">
@@ -633,61 +640,61 @@ export default function App() {
   return (
     <>
       <div className="app-content" inert={showWelcome}>
-      <a className="skip-link" href="#content">
-        Skip to content
-      </a>
-      <Navbar />
-      {!showWelcome && <CloudOrganizerStatus />}
-      {!online && <div className="offline-notice" role="status">You’re offline. City prayer times and external links require a connection.</div>}
-      {c.storageError && (
-        <div role="alert" className="storage-warning">
-          {c.storageError}
+        <a className="skip-link" href="#content">
+          Skip to content
+        </a>
+        <Navbar />
+        {!showWelcome && <CloudOrganizerStatus />}
+        {!online && <div className="offline-notice" role="status">You’re offline. City prayer times and external links require a connection.</div>}
+        {c.storageError && (
+          <div role="alert" className="storage-warning">
+            {c.storageError}
+          </div>
+        )}
+        <div
+          id="content"
+          tabIndex={-1}
+          className={location.pathname === "/" ? undefined : "desert-pages"}
+          key={location.pathname}
+        >
+          <Suspense fallback={<main className="section page" role="status">Opening page…</main>}>
+            <Routes>
+              <Route path="/" element={<Home onReplayIntro={() => {
+                window.scrollTo(0, 0);
+                setIntroPending(true);
+              }} />} />
+              <Route path="/discover" element={<Discover key="all" />} />
+              <Route path="/discover/when-to-make-dua" element={<DuaMomentsPage />} />
+              <Route path="/discover/ummah" element={<UmmahReminderPage />} />
+              <Route path="/discover/uplifters" element={<UpliftersPage />} />
+              <Route path="/discover/prophetic" element={<Discover key="prophetic" prophetic />} />
+              <Route path="/discover/profiles/:profileId?" element={<DuaProfilesPage />} />
+              <Route path="/my-duas" element={<MyDuasPage />} />
+              <Route path="/calendar" element={<DuaCalendar />} />
+              <Route path="/tahajjud" element={<Tahajjud />} />
+              <Route path="/login" element={<AuthForm key="login" mode="login" />} />
+              <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />
+              <Route path="/forgot-password" element={<AuthForm key="forgot" mode="forgot" />} />
+              <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route path="/account/password" element={<AuthForm key="password" mode="password" />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/about" element={<About />} />
+              <Route
+                path="*"
+                element={
+                  <main className="section page">
+                    <h1>A quiet wrong turn.</h1>
+                    <Link className="button" to="/">
+                      Return home
+                    </Link>
+                  </main>
+                }
+              />
+            </Routes>
+          </Suspense>
         </div>
-      )}
-      <div
-        id="content"
-        tabIndex={-1}
-        className={location.pathname === "/" ? undefined : "desert-pages"}
-        key={location.pathname}
-      >
-        <Suspense fallback={<main className="section page" role="status">Opening page…</main>}>
-          <Routes>
-            <Route path="/" element={<Home onReplayIntro={() => {
-              window.scrollTo(0, 0);
-              setIntroPending(true);
-            }} />} />
-            <Route path="/discover" element={<Discover key="all" />} />
-            <Route path="/discover/when-to-make-dua" element={<DuaMomentsPage />} />
-            <Route path="/discover/ummah" element={<UmmahReminderPage />} />
-            <Route path="/discover/uplifters" element={<UpliftersPage />} />
-            <Route path="/discover/prophetic" element={<Discover key="prophetic" prophetic />} />
-            <Route path="/discover/profiles/:profileId?" element={<DuaProfilesPage />} />
-            <Route path="/my-duas" element={<MyDuasPage />} />
-            <Route path="/calendar" element={<DuaCalendar />} />
-            <Route path="/tahajjud" element={<Tahajjud />} />
-            <Route path="/login" element={<AuthForm key="login" mode="login" />} />
-            <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />
-            <Route path="/forgot-password" element={<AuthForm key="forgot" mode="forgot" />} />
-            <Route path="/auth/callback" element={<AuthCallback />} />
-            <Route path="/account/password" element={<AuthForm key="password" mode="password" />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="/about" element={<About />} />
-            <Route
-              path="*"
-              element={
-                <main className="section page">
-                  <h1>A quiet wrong turn.</h1>
-                  <Link className="button" to="/">
-                    Return home
-                  </Link>
-                </main>
-              }
-            />
-          </Routes>
-        </Suspense>
-      </div>
-      <Footer />
-      <CollectionFeedback />
+        <Footer />
+        <CollectionFeedback />
       </div>
       {showWelcome && <AuthWelcome firstName={profileFirstName(session?.user.user_metadata.display_name)} onDone={finishWelcome} />}
     </>

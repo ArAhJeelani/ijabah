@@ -28,7 +28,16 @@
   margin: 0;
 }
 
+.desert-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
 .desert-replay {
+  display: inline-flex;
+  align-items: center;
   padding: 0.45rem 0.75rem;
   border: 1px solid #edc79d80;
   border-radius: 0.25rem;
