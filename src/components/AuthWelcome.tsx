@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { preload } from "react-dom";
 import { useReducedMotion } from "motion/react";
+import { useNavigate } from "react-router-dom";
 import "./dawn-intro.css";
 
 const painting = "/assets/dua-moments-dawn.jpg";
@@ -66,17 +67,19 @@ export function AuthWelcome({ firstName, onDone }: { firstName: string; onDone: 
 export function WelcomePreview() {
   const [name, setName] = useState("");
   const [playing, setPlaying] = useState(false);
-  const stop = useRef(() => setPlaying(false)).current;
+  const navigate = useNavigate();
+  const returnHome = useCallback(() => navigate("/", { replace: true }), [navigate]);
 
   function play(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (name.trim()) setPlaying(true);
   }
 
-  if (playing) return <AuthWelcome firstName={name.trim()} onDone={stop} />;
+  if (playing) return <AuthWelcome firstName={name.trim()} onDone={returnHome} />;
 
   return (
-    <main className="dawn-preview" aria-labelledby="dawn-preview-title">
+    <main className="dawn-preview" aria-labelledby="dawn-preview-title"
+      onKeyDown={(event) => { if (event.key === "Escape") returnHome(); }}>
       <form onSubmit={play}>
         <h1 id="dawn-preview-title"><label htmlFor="dawn-preview-name">What’s your name?</label></h1>
         <div className="dawn-preview-entry">
