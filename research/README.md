@@ -43,6 +43,87 @@ Request an API key and confirm the permitted storage, display and reuse of the A
 
 An LLM can be added behind the `Extractor` interface to propose spans and draft metadata. Keep the retrieval fields fixed and validate the proposed span against the original Arabic before staging. The agent runs when invoked from the CLI. A future read-and-stage schedule can use the same batch limits and report without access to the review or publishing commands.
 
+## Metrics and evaluation
+
+The metrics system measures what the pipeline has actually done. It never estimates a number. A value with no evidence behind it is shown as **Not measured**.
+
+### Collect metrics
+
+Recording is automatic.
+
+- `discover` (without `--dry-run`) writes one row to `discovery_runs` per batch and one row to `discovery_events` per narration it examined. These rows are committed in the same transaction as the staged candidates, so a crash never leaves events for candidates that were not staged, or the reverse.
+- `publish` writes one row to `publication_events`.
+- `evaluate` writes one row to `evaluation_runs` unless you pass `--no-record`.
+- `--dry-run` discovery and `metrics` never write anything.
+
+These tables are added beside `candidates` and `history`. The existing tables, review rules and publisher are unchanged. Older databases keep working, and runs from before metrics existed were never stored, so they are not counted.
+
+### Generate a report
+
+```powershell
+research/.venv/Scripts/python.exe -X utf8 research/manage.py metrics
+research/.venv/Scripts/python.exe -X utf8 research/manage.py metrics --format json
+research/.venv/Scripts/python.exe -X utf8 research/manage.py metrics --format markdown --output research/metrics-report.md
+```
+
+`metrics` opens the database read-only and counts entries in the catalog file without writing to it. `--output` refuses to write over the database, the catalog, or any `.sqlite3`, `.ts`, `.py` or plain `.json` file. Use a `.md`, `.txt`, `*.report.json` or `*.metrics.json` name. Reports contain counts only: no reviewer names, decision notes, payloads or absolute paths.
+
+### Run an evaluation
+
+```powershell
+research/.venv/Scripts/python.exe -X utf8 research/manage.py evaluate --dataset research/datasets/pilot_fixture.json
+```
+
+An evaluation dataset is a JSON file with `name`, `kind` (`fixture` or `production`), `labeling` (how the labels were made) and `items`. Each item holds a narration's ID, collection, reference, URL and full Arabic text. It also holds `contains_supplication` and, for positives, `acceptable_excerpts` (exact spans that must appear once in the Arabic) and optionally `categories`. See the docstring in [evaluation.py](evaluation.py) for the full shape.
+
+The extractor runs fresh on every item and is compared with the labels. Approval status, passing validation, or the absence of an exception are never treated as evidence of accuracy.
+
+[datasets/pilot_fixture.json](datasets/pilot_fixture.json) reuses the five pilot labels. The extractor was written against those same narrations, and the set has no negative examples, so its results check the scoring code and are never reported as real-world accuracy.
+
+To measure real accuracy, label a sample of real narrations that the extractor was **not** developed on. Include ones without supplications, so precision is meaningful. Set `"kind": "production"`.
+
+### What the metrics mean
+
+Every metric has a one-sentence definition in the Markdown report and in `metrics.DEFINITIONS`. The most important distinctions:
+
+| Kind | Examples | Source | Behavior |
+| --- | --- | --- | --- |
+| Cumulative activity | narrations examined, failures, throughput | `discovery_events`, `discovery_runs` | Only increases. Re-running a batch counts again. |
+| Unique activity | unique references processed, unique candidates extracted | `COUNT(DISTINCT narration_id)` | Repeated runs do not inflate it. |
+| Current state | pending, approved, eligible for publication | `candidates`, `history` | Can go up or down as reviewers act. Includes manually imported records. |
+| Accuracy | precision, recall, F1, excerpt accuracy | `evaluation_runs` | Only from a labeled dataset. |
+
+- **Narrations examined vs candidates in the database.** Five narrations examined twice is 10 examined, 5 unique, and 5 candidates. Manually imported records are candidates that no discovery run examined.
+- **Precision** = TP / (TP + FP). Of the narrations the extractor flagged, this is the share that really contain a supplication.
+- **Recall** = TP / (TP + FN). Of the real supplications, this is the share it found.
+- **F1** is their harmonic mean.
+- **Excerpt exact accuracy** requires a character-for-character match with an acceptable excerpt, because the app shows the exact Arabic. A letters-only match (diacritics ignored) is reported as a separate, lenient figure.
+- **Category precision and recall** are micro-averaged and appear only after 5 or more true positives have topic labels.
+- A division by zero is shown as **Not measured**, never as 0% or 100%.
+- Results from fewer than 30 narrations are flagged as a small sample.
+- **Throughput** is narrations examined divided by the wall-clock minutes of finished runs. It includes retry and rate-limit waits.
+- **Average processing time** is measured per narration, from retrieval through extraction.
+- **Runs.** A *failed* run could not list narrations. An *interrupted* run hit an unexpected exception, such as Ctrl+C; its examined narrations are counted, and nothing it found was staged. An *unfinished* run has a recorded start but no end, because the process was killed.
+
+### Fixture data vs real-world data
+
+Discovery runs from the `local-fixture` provider are labeled **Development fixture (not real-world)** everywhere. Any other provider is reported under **Real-world sources**. Fixture throughput reflects local disk and CPU speed, not network retrieval.
+
+The **Verified Engineering Metrics** section and the resume bullet templates use only real-world discovery runs, `production` evaluations and the published catalog. Until those exist, they show bracketed placeholders such as `[N real narrations: not yet measured]`.
+
+### Verify the numbers yourself
+
+Every count can be checked with plain SQL. Use `sqlite3 research/staging.sqlite3` or Python's `sqlite3` module.
+
+```sql
+SELECT COUNT(*), COUNT(DISTINCT narration_id) FROM discovery_events;    -- examined, unique
+SELECT outcome, COUNT(*) FROM discovery_events GROUP BY outcome;         -- extraction outcomes
+SELECT status, COUNT(*) FROM candidates GROUP BY status;                 -- review state
+SELECT action, COUNT(*) FROM history GROUP BY action;                    -- decisions
+```
+
+For an evaluation, `evaluate` prints the IDs of every false positive, false negative and excerpt mismatch. Open those narrations and confirm each classification by hand.
+
 ## Run from the `ijabah` directory
 
 ```powershell

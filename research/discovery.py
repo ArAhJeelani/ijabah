@@ -160,31 +160,68 @@ def compare_and_stage(candidates: Iterable[DiscoveryCandidate], existing, report
         })
 
 
+class MetricsRecorder(Protocol):
+    """Optional observer, implemented by metrics.DiscoveryRecorder."""
+
+    def start(self, path, provider: str, offset: int, limit: int) -> None: ...
+
+    def narration(self, key, narration_id, outcome: str, seconds: float, method=None) -> None: ...
+
+    def finish(self, db, report) -> None: ...
+
+    def abort(self, path, error: BaseException) -> None: ...
+
+
 def run_batch(path, provider: SourceProvider, *, limit=5, offset=0, dry_run=False,
-              extractor: Extractor = extract, requests=None, progress=print):
+              extractor: Extractor = extract, requests=None, progress=print,
+              metrics: MetricsRecorder | None = None, clock=monotonic):
     if not 1 <= limit <= 100 or offset < 0:
         raise ValueError("Use a limit from 1 to 100 and an offset of zero or more.")
     requests = requests if requests is not None else SourceRequests(provider.min_interval)
+    # A dry run must not change the database, so it is never recorded.
+    recorder = None if dry_run else metrics
     report = {
         "source": provider.name, "dry_run": dry_run, "offset": offset, "examined": 0,
         "candidates": [], "repeated": [], "unrelated": [], "errors": [],
     }
+    if recorder is not None:
+        recorder.start(path, provider.name, offset, limit)
+    try:
+        _run(path, provider, limit, offset, dry_run, extractor, requests, progress,
+             recorder, clock, report)
+    except BaseException as error:
+        if recorder is not None:
+            try:
+                recorder.abort(path, error)
+            except Exception:
+                pass  # The run stays "running" (reported as unfinished); keep the original error.
+        raise
+    return report
+
+
+def _run(path, provider, limit, offset, dry_run, extractor, requests, progress, recorder, clock, report):
+    def observe(key, narration_id, outcome, started, method=None):
+        if recorder is not None:
+            recorder.narration(key, narration_id, outcome, clock() - started, method)
+
     progress(f"Discovering up to {limit} narrations from {provider.name}.")
     try:
         keys = requests.call(provider.discover, offset, limit)
     except SourceFailure as error:
         report["errors"].append({"step": "discover", "reason": str(error)})
-        return report
+        keys = []
 
     candidates = []
     for key in islice(keys, limit):
         report["examined"] += 1
+        started = clock()
         try:
             narration = requests.call(provider.retrieve, key)
             retrieved_at = datetime.now(timezone.utc)
         except (SourceFailure, ValidationError) as error:
             reason = str(error) if isinstance(error, SourceFailure) else invalid_fields(error)
             report["errors"].append({"step": "retrieve", "key": key, "reason": reason})
+            observe(key, None, "retrieve_error", started)
             if isinstance(error, SourceFailure) and error.retry_after is not None:
                 break
             continue
@@ -201,18 +238,25 @@ def run_batch(path, provider: SourceProvider, *, limit=5, offset=0, dry_run=Fals
         except (ValidationError, ValueError) as error:
             reason = invalid_fields(error) if isinstance(error, ValidationError) else str(error)
             report["errors"].append({"step": "extract", "id": narration.id, "reason": reason})
+            observe(key, narration.id, "extract_error", started)
             continue
         if candidate is None:
             report["unrelated"].append(narration.id)
+            observe(key, narration.id, "unrelated", started)
         else:
             candidates.append(candidate)
+            observe(key, narration.id, "extracted", started, candidate.extraction_method)
 
     if candidates and dry_run:
         compare_and_stage(candidates, read_existing(path), report)
     elif candidates:
         with transaction(path) as db:
             compare_and_stage(candidates, queue(db), report, db)
-    return report
+            if recorder is not None:
+                recorder.finish(db, report)  # Commits atomically with the staged candidates.
+    elif recorder is not None:
+        with transaction(path) as db:
+            recorder.finish(db, report)
 
 
 def invalid_fields(error):

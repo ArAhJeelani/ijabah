@@ -6,13 +6,17 @@ from tempfile import NamedTemporaryFile
 from records import COLLECTIONS, SourceRecord
 
 
-def publish(db, destination):
-    entries = []
-    for row in db.execute("""SELECT c.* FROM candidates c WHERE c.status = 'approved'
+# Shared with metrics.py so "eligible for publication" counts exactly what publish exports.
+ELIGIBLE_FOR_PUBLICATION = """SELECT c.* FROM candidates c WHERE c.status = 'approved'
                          AND EXISTS (SELECT 1 FROM history h WHERE h.candidate_id = c.id
                          AND h.action = 'approve' AND h.payload = c.payload
                          AND h.id = (SELECT MAX(id) FROM history WHERE candidate_id = c.id))
-                         ORDER BY c.id"""):
+                         ORDER BY c.id"""
+
+
+def publish(db, destination):
+    entries = []
+    for row in db.execute(ELIGIBLE_FOR_PUBLICATION):
         record = SourceRecord.model_validate_json(row["payload"])
         if record.uncertainties:
             raise ValueError(f"{record.id} still has unresolved review flags.")
