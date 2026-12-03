@@ -6,7 +6,7 @@ import {emptyData} from './organizerStorage';
 import {duas,type Dua} from '../data/duas';
 import {duaProfileTitle, resolveProfileItems} from '../data/duaProfiles';
 import type {OrganizerData,ScheduledDua,ScheduleTarget} from '../data/organizer';
-import {deleteCollection,deletePersonalDua,editPersonalDua,storageKey,upsertSchedule} from './organizerStorage';
+import {deleteCollection,deletePersonalDua,editPersonalDua,moveSavedDua,resolveDuaIds,scheduleTargetAvailable,storageKey,upsertSchedule} from './organizerStorage';
 import {commitOrganizerStorage,readOrganizerStorage,type OrganizerStorageSnapshot} from './organizerBackup';
 
 const accessStorage=()=>window.localStorage;
@@ -84,7 +84,11 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
   },[data,owner,restoring]);
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),3200);return()=>clearTimeout(timer)},[notice]);
   const library=[...duas,...data.personal];
-  const resolve=(ids:string[])=>ids.flatMap(id=>{const d=library.find(d=>d.id===id);return d?[d]:[]});
+  // The organizer may hold IDs this build does not know (saved by a newer version). They stay
+  // in data untouched; every list shown to the reader goes through resolve, which hides them.
+  const resolve=(ids:string[])=>resolveDuaIds(ids,library);
+  const visibleId=(id:string)=>library.some(d=>d.id===id);
+  const scheduleVisible=({target}:ScheduledDua)=>scheduleTargetAvailable(target,library,duas);
   const profileItems = (id: string) => resolveProfileItems(id, duas);
   const targetIds = ({kind,id}: ScheduleTarget) => {
     if (kind === 'dua') return [id];
@@ -121,9 +125,13 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
     cloud,data,read,storageError,recoveryRaw,replaceOrganizer,notice,addition,library,save,items:resolve(data.ids),
     announce:setNotice,
     itemsForDay:(date:string)=>resolve(data.days[date]??[]),
+    dayCount:(date:string)=>resolve(data.days[date]??[]).length,
     collectionItems:(id:string)=>resolve(data.memberships.filter(m=>m.collectionId===id).map(m=>m.duaId)),
     targetItems,
-    calendarSchedules:data.schedules.filter(({target}) => target.kind !== 'profile' || profileItems(target.id).length > 0),
+    calendarSchedules:data.schedules.filter(scheduleVisible),
+    // "Manage all schedules" still lists unavailable profiles (with an explanation), but not
+    // schedules for du'as this build cannot show; those stay saved for newer versions.
+    managedSchedules:data.schedules.filter(s=>s.target.kind!=='dua'||scheduleVisible(s)),
     targetName:({kind,id}:ScheduleTarget)=>{
       if (kind === 'dua') return library.find(d=>d.id===id)?.title || 'Du’a';
       if (kind === 'profile') return duaProfileTitle(id) || 'Du’a profile';
@@ -142,7 +150,7 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
       if(!owner)setAddition(saved?null:{origin,key:performance.now()});
       set(s=>({...s,ids:s.ids.includes(id)?s.ids.filter(x=>x!==id):[...s.ids,id],savedAt:s.ids.includes(id)?s.savedAt:{...s.savedAt,[id]:new Date().toISOString()}}));
     },
-    move:(id:string,delta:number)=>set(s=>{const ids=[...s.ids],i=ids.indexOf(id),j=i+delta;if(i>=0&&j>=0&&j<ids.length)[ids[i],ids[j]]=[ids[j],ids[i]];return {...s,ids}}),
+    move:(id:string,delta:number)=>set(s=>({...s,ids:moveSavedDua(s.ids,id,delta,visibleId)})),
     mark:(id:string)=>setRead(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]),reset:()=>setRead([]),
     editPersonal:(id:string,title:string,prayer:string)=>set(s=>editPersonalDua(s,id,title,prayer)),
     deletePersonal:(id:string)=>{

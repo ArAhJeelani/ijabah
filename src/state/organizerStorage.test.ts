@@ -5,10 +5,11 @@ import {duaProfiles, findDuaProfile, resolveProfileItems} from '../data/duaProfi
 import type {ScheduledDua} from '../data/organizer.ts';
 import {occursOn} from '../utils/schedules.ts';
 import {deleteCollection,deletePersonalDua,editPersonalDua,migrateOrganizer,upsertSchedule} from './organizerStorage.ts';
-test('migrates legacy saved prayers and daily collections without invented dates',()=>{
+test('migrates legacy saved prayers and daily collections without invented dates or lost IDs',()=>{
   const raw={ids:['knowledge','knowledge','gone'],personal:[],days:{'2026-11-19':['knowledge'],'2026-02-30':['knowledge']}};
   const data=migrateOrganizer(raw,duas);
-  assert.deepEqual(data.ids,['knowledge']);assert.deepEqual(data.days,{'2026-11-19':['knowledge']});assert.deepEqual(data.savedAt,{});
+  // 'gone' is not in this catalog; it is kept (hidden in the interface), only the duplicate is removed.
+  assert.deepEqual(data.ids,['knowledge','gone']);assert.deepEqual(data.days,{'2026-11-19':['knowledge']});assert.deepEqual(data.savedAt,{});
 });
 test('round-trip persists personal text, memberships, time edits and recurrence',()=>{
   const personal={id:'private',title:'My family',translation:'Personal words',personal:true,category:'Personal prayer',context:'My words',reference:'Personal prayer'};

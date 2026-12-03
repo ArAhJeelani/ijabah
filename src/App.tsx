@@ -293,7 +293,7 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
   const collection = useCollection();
   const selected = collectionDate(new URLSearchParams(location.search).get("date"));
   const day = dateKey(selected);
-  const count = collection.data.days[day]?.length ?? 0;
+  const count = collection.dayCount(day);
   const calendarDay = new URLSearchParams(location.search).has("date") ? day : undefined;
   const library = prophetic ? duas.filter((dua) => dua.prophet) : duas;
   const categories = ["All", ...new Set(library.flatMap((d) => d.categories ?? [d.category]))];

@@ -1,8 +1,7 @@
 ﻿import type { OrganizerData } from "../data/organizer";
 import { duas } from "../data/duas";
 import { emptyData } from "./organizerStorage";
-import { parseOrganizerBackup, exportOrganizerBackup } from "./organizerBackup";
-import { classifyWrite } from "./cloudProtocol";
+import { classifyWrite, decodeCloudPayload } from "./cloudProtocol";
 import { supabase } from "./supabase";
 
 export type CloudSnapshot = { data: OrganizerData; revision: number; mutationId: string | null };
@@ -13,7 +12,7 @@ export async function readCloud(owner: string): Promise<CloudSnapshot> {
   if (error) throw new Error("Could not load your account data.");
   if (!data) return { data: emptyData(), revision: 0, mutationId: null };
   return {
-    data: parseOrganizerBackup(exportOrganizerBackup(data.payload), duas),
+    data: decodeCloudPayload(data.payload, duas),
     revision: data.revision,
     mutationId: data.mutation_id,
   };

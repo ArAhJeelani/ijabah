@@ -89,23 +89,36 @@ test('rejects duplicate IDs and broken references without dropping otherwise val
   const [membership]=data.memberships;
   for(const changes of [
     {ids:['knowledge','knowledge']},
-    {ids:['missing']},
     {personal:[personal,personal]},
     {personal:[{...personal,id:'knowledge'}]},
     {collections:[collection,collection]},
     {memberships:[membership,membership]},
     {memberships:[{...membership,collectionId:'missing'}]},
-    {memberships:[{...membership,duaId:'missing'}]},
     {schedules:[schedule,schedule]},
     {schedules:[{...schedule,target:{kind:'collection',id:'missing'}}]},
-    {schedules:[{...schedule,target:{kind:'dua',id:'missing'}}]},
-    {days:{'2026-11-20':['missing']}},
-    {savedAt:{missing:exportedAt}},
     {followedProfiles:['students','students']},
   ] satisfies Partial<OrganizerData>[]){
     assert.throws(()=>parseOrganizerBackup(exportOrganizerBackup({...data,...changes}),duas),/duplicate|broken references/);
   }
   assert.deepEqual(parseOrganizerBackup(exportOrganizerBackup(data),duas),data);
+});
+
+test('du’a IDs outside this catalog are preserved, not treated as broken references',()=>{
+  // Collections and personal du'as live in the document, so a dangling reference to them is
+  // broken. A catalog du'a ID may come from a newer app version, so it must survive.
+  const data=fixture();
+  const [schedule]=data.schedules;
+  const [membership]=data.memberships;
+  for(const changes of [
+    {ids:['missing']},
+    {memberships:[{...membership,duaId:'missing'}]},
+    {schedules:[{...schedule,target:{kind:'dua' as const,id:'missing'}}]},
+    {days:{'2026-11-20':['missing']}},
+    {savedAt:{missing:exportedAt}},
+  ] satisfies Partial<OrganizerData>[]){
+    const saved={...data,...changes};
+    assert.deepEqual(parseOrganizerBackup(exportOrganizerBackup(saved),duas),saved);
+  }
 });
 
 test('backups preserve unavailable profile schedules and follows',()=>{
@@ -145,7 +158,9 @@ test('storage failures and stale replacements leave the previous stored value un
 });
 
 test('corrupt storage is read-only until replacement succeeds and the original can be recovered verbatim',()=>{
-  for(const raw of ['{ "private": "incomplete','', 'null','{}',JSON.stringify({...fixture(),ids:['missing']})]){
+  const dangling=fixture();
+  dangling.memberships=[{collectionId:'missing',duaId:'knowledge'}];
+  for(const raw of ['{ "private": "incomplete','', 'null','{}',JSON.stringify(dangling)]){
     const storage=memoryStorage(raw);
     const snapshot=readOrganizerStorage(storage.access,duas);
     assert.equal(snapshot.status,'corrupt');
