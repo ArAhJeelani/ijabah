@@ -39,6 +39,7 @@ const DuaMomentsPage = lazy(() => import("./components/DuaMomentsPage"));
 const UmmahCorner = lazy(() => import("./components/UmmahCorner"));
 const UpliftersPage = lazy(() => import("./components/UpliftersPage"));
 const AzkarPage = lazy(() => import("./components/AzkarPage"));
+const JourneyPage = lazy(() => import("./components/JourneyPage"));
 const Arrival = lazy(() => import("./components/Arrival").then(({ Arrival }) => ({ default: Arrival })));
 
 function Navbar() {
@@ -93,6 +94,7 @@ function Navbar() {
             {c.addition && <span key={c.addition.key} className="collection-count-gain" aria-hidden="true">+1</span>}
           </span>
         </NavLink>
+        <NavLink to="/journey">My Journey</NavLink>
         <NavLink to="/calendar">Calendar</NavLink>
         <NavLink to="/tahajjud">Tahajjud</NavLink>
         <NavLink to="/about">About</NavLink>
@@ -674,6 +676,7 @@ export default function App() {
               <Route path="/discover/prophetic" element={<Discover key="prophetic" prophetic />} />
               <Route path="/discover/profiles/:profileId?" element={<DuaProfilesPage />} />
               <Route path="/my-duas" element={<MyDuasPage />} />
+              <Route path="/journey" element={<JourneyPage />} />
               <Route path="/calendar" element={<DuaCalendar />} />
               <Route path="/tahajjud" element={<Tahajjud />} />
               <Route path="/forgot-password" element={<AuthForm key="forgot" mode="forgot" />} />
