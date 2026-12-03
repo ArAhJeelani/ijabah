@@ -558,6 +558,11 @@
     animation-delay: min(calc(var(--signup-letter-index, 0) * 17ms), 260ms);
   }
 
+  #signup-name-title .signup-onboarding-char {
+    animation-duration: 160ms;
+    animation-delay: calc(var(--signup-letter-index, 0) * 38ms);
+  }
+
   .signup-onboarding-name-slot .signup-onboarding-char { animation-delay: 0ms; }
 
   .signup-onboarding-scene-light::before {

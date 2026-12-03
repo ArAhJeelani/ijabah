@@ -1,5 +1,6 @@
 import { approvedDuas } from "./approvedDuas.ts";
 import { propheticDuas } from "./propheticDuas.ts";
+import { quranDuas } from "./quranDuas.ts";
 import { ummahDua } from "./ummahDua.ts";
 
 export interface Dua {
@@ -59,6 +60,7 @@ export const duas: Dua[] = [
     context: "A prayer for steadfastness and mercy.",
   },
   ...propheticDuas,
+  ...quranDuas,
   ...approvedDuas,
   ummahDua,
 ];
