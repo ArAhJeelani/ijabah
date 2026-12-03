@@ -1,1 +1,3 @@
 pydantic>=2.10,<3
+# Only needed for --extractor claude; imported lazily.
+anthropic>=2.16,<3

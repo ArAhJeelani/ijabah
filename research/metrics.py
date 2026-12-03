@@ -72,6 +72,30 @@ SCHEMA = (
         exported INTEGER NOT NULL,
         destination TEXT NOT NULL
     )""",
+    """CREATE TABLE IF NOT EXISTS discovery_cursors (
+        provider TEXT NOT NULL,
+        collection TEXT NOT NULL,
+        position INTEGER NOT NULL CHECK(position >= 0),
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (provider, collection)
+    )""",
+    """CREATE TABLE IF NOT EXISTS api_calls (
+        id INTEGER PRIMARY KEY,
+        run_id TEXT NOT NULL REFERENCES discovery_runs(run_id),
+        api TEXT NOT NULL,
+        narration_id TEXT,
+        model_requested TEXT,
+        model_served TEXT,
+        request_id TEXT,
+        outcome TEXT NOT NULL,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        cache_creation_input_tokens INTEGER NOT NULL DEFAULT 0,
+        cache_read_input_tokens INTEGER NOT NULL DEFAULT 0,
+        cost_usd REAL,
+        pricing_source TEXT,
+        occurred_at TEXT NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS evaluation_runs (
         id INTEGER PRIMARY KEY,
         evaluated_at TEXT NOT NULL,
@@ -90,6 +114,11 @@ DEFINITIONS = {
     "runs_interrupted": "Runs stopped by an unexpected exception (for example Ctrl+C). Work examined before the stop is still counted; nothing from the run was staged.",
     "runs_failed": "Runs where the provider could not list narrations, so nothing was examined.",
     "narrations_examined": "One per narration the batch tried to retrieve, across all runs. Re-examining the same narration counts again.",
+    "narrations_retrieved": "Examined narrations that were retrieved and passed source validation (examined minus retrieval failures).",
+    "source_requests": "HTTP requests made to the narration source (Sunnah.com API). Zero for local files.",
+    "claude_requests": "Requests sent to the Claude API, including ones that failed. Each may be billed.",
+    "claude_tokens": "Input and output tokens as reported by the API in each response's usage field. Output includes thinking tokens.",
+    "claude_estimated_cost_usd": "Sum over priced requests of tokens x the per-million-token price for the model that served the request. Requests with no known price are counted separately, never guessed.",
     "unique_references_processed": "Distinct hadith IDs successfully retrieved across all runs. Repeated runs do not increase it.",
     "candidates_extracted": "Retrieved narrations for which the extractor proposed a supplication, across all runs (includes repeats).",
     "unique_candidates_extracted": "Distinct hadith IDs for which the extractor proposed a supplication.",
@@ -126,9 +155,51 @@ def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
 
+# Columns added after the first release. ensure_schema adds them to older
+# databases with ALTER TABLE, which keeps every existing row.
+ADDED_COLUMNS = {
+    "discovery_runs": [("source_requests", "INTEGER NOT NULL DEFAULT 0"),
+                       ("collection", "TEXT")],
+}
+
+
 def ensure_schema(db):
     for statement in SCHEMA:
         db.execute(statement)
+    for table, columns in ADDED_COLUMNS.items():
+        present = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+        for name, definition in columns:
+            if name not in present:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+
+
+def read_cursor(path, provider, collection):
+    """Position where the next batch for this source should start (read-only)."""
+    if not path.is_file():
+        return 0
+    with closing(open_read_only(path)) as db:
+        if "discovery_cursors" not in tables(db):
+            return 0
+        row = db.execute("SELECT position FROM discovery_cursors WHERE provider = ? AND collection = ?",
+                         (provider, collection)).fetchone()
+        return row["position"] if row else 0
+
+
+def source_requests_today(path, provider, now=None):
+    """Requests this provider made since 00:00 UTC, for enforcing a daily quota."""
+    if not path.is_file():
+        return 0
+    day = (now or datetime.now(timezone.utc)).date().isoformat()
+    with closing(open_read_only(path)) as db:
+        present = tables(db)
+        if "discovery_runs" not in present:
+            return 0
+        columns = {row[1] for row in db.execute("PRAGMA table_info(discovery_runs)")}
+        if "source_requests" not in columns:
+            return 0
+        return db.execute("""SELECT COALESCE(SUM(source_requests), 0) FROM discovery_runs
+                             WHERE provider = ? AND substr(started_at, 1, 10) = ?""",
+                          (provider, day)).fetchone()[0]
 
 
 def data_origin(provider):
@@ -148,23 +219,38 @@ class DiscoveryRecorder:
     abort() if something unexpected stops the batch.
     """
 
-    def __init__(self, clock=perf_counter, now=utc_now):
+    def __init__(self, clock=perf_counter, now=utc_now, *, collection=None, cursor=False,
+                 source_requests=lambda: 0):
+        """collection: recorded with the run. cursor: advance the resumable position
+        for (provider, collection) when the run finishes. source_requests: a
+        callable returning how many requests the provider made."""
         self.clock = clock
         self.now = now
+        self.collection = collection
+        self.cursor = cursor
+        self.source_requests = source_requests
         self.run_id = None
         self.events = []
+        self.calls = []
 
     def start(self, path, provider, offset, limit):
         self.run_id = uuid4().hex
+        self.provider = provider
+        self.offset = offset
         self.events = []
+        self.calls = []
         self.started = self.clock()
         with transaction(path) as db:
             ensure_schema(db)
             db.execute(
                 """INSERT INTO discovery_runs (run_id, provider, data_origin, batch_offset,
-                   batch_limit, started_at, status) VALUES (?, ?, ?, ?, ?, ?, 'running')""",
-                (self.run_id, provider, data_origin(provider), offset, limit, self.now()),
+                   batch_limit, started_at, status, collection) VALUES (?, ?, ?, ?, ?, ?, 'running', ?)""",
+                (self.run_id, provider, data_origin(provider), offset, limit, self.now(), self.collection),
             )
+
+    def api_call(self, call):
+        """Record one paid API request (used by the Claude extractor)."""
+        self.calls.append(dict(call, occurred_at=self.now()))
 
     def narration(self, key, narration_id, outcome, seconds, method=None):
         self.events.append({
@@ -180,6 +266,23 @@ class DiscoveryRecorder:
         self._resolve(report)
         self._write(db, "failed" if discover_errors else "completed",
                     discover_errors[0] if discover_errors else None)
+        if self.cursor and not discover_errors:
+            self._advance_cursor(db)
+
+    def _advance_cursor(self, db):
+        # Move past every narration that was handled. A retrieval failure at the
+        # end of the batch is left in front of the cursor, so the next run retries
+        # it; an interrupted run (abort) never moves the cursor at all.
+        handled = [int(event["source_key"]) for event in self.events
+                   if event["outcome"] != "retrieve_error"]
+        if not handled:
+            return
+        position = max(handled) + 1
+        db.execute("""INSERT INTO discovery_cursors (provider, collection, position, updated_at)
+                      VALUES (?, ?, ?, ?)
+                      ON CONFLICT(provider, collection) DO UPDATE
+                      SET position = MAX(position, excluded.position), updated_at = excluded.updated_at""",
+                   (self.provider, self.collection or "", position, self.now()))
 
     def abort(self, path, error):
         """Record an interrupted run. Its staging transaction, if any, rolled back."""
@@ -211,8 +314,18 @@ class DiscoveryRecorder:
         ensure_schema(db)
         db.execute(
             """UPDATE discovery_runs SET status = ?, finished_at = ?, duration_seconds = ?,
-               failure = ? WHERE run_id = ?""",
-            (status, self.now(), max(0.0, self.clock() - self.started), failure, self.run_id),
+               failure = ?, source_requests = ? WHERE run_id = ?""",
+            (status, self.now(), max(0.0, self.clock() - self.started), failure,
+             int(self.source_requests()), self.run_id),
+        )
+        db.executemany(
+            """INSERT INTO api_calls (run_id, api, narration_id, model_requested, model_served,
+               request_id, outcome, input_tokens, output_tokens, cache_creation_input_tokens,
+               cache_read_input_tokens, cost_usd, pricing_source, occurred_at)
+               VALUES (:run_id, 'anthropic', :narration_id, :model_requested, :model_served,
+               :request_id, :outcome, :input_tokens, :output_tokens, :cache_creation_input_tokens,
+               :cache_read_input_tokens, :cost_usd, :pricing_source, :occurred_at)""",
+            [dict(call, run_id=self.run_id) for call in self.calls],
         )
         db.executemany(
             """INSERT INTO discovery_events (run_id, position, source_key, narration_id, outcome,
@@ -249,7 +362,8 @@ def tables(db):
 def discovery_metrics(db, present):
     empty = {
         "runs_total": 0, "runs_completed": 0, "runs_failed": 0, "runs_interrupted": 0,
-        "runs_unfinished": 0, "narrations_examined": 0, "unique_references_processed": 0,
+        "runs_unfinished": 0, "source_requests": 0, "narrations_examined": 0,
+        "narrations_retrieved": 0, "unique_references_processed": 0,
         "candidates_extracted": 0, "unique_candidates_extracted": 0, "candidates_staged": 0,
         "unrelated": 0, "repeated_references": 0, "source_changes": 0, "retrieval_failures": 0,
         "extraction_failures": 0, "excerpt_validation_flags": 0,
@@ -286,7 +400,9 @@ def discovery_metrics(db, present):
         FROM discovery_events e JOIN discovery_runs r ON r.run_id = e.run_id
         GROUP BY r.data_origin"""):
         result[row["origin"]].update(
-            narrations_examined=row["examined"], unique_references_processed=row["unique_refs"],
+            narrations_examined=row["examined"],
+            narrations_retrieved=row["examined"] - row["retrieve_errors"],
+            unique_references_processed=row["unique_refs"],
             candidates_extracted=row["extracted"], unique_candidates_extracted=row["unique_extracted"],
             candidates_staged=row["staged"], unrelated=row["unrelated"],
             repeated_references=row["repeated"], source_changes=row["changed"],
@@ -301,6 +417,43 @@ def discovery_metrics(db, present):
         seconds = row["seconds"] or 0.0
         result[row["origin"]].update(measured_run_seconds=seconds,
                                      narrations_per_minute=ratio(row["examined"] or 0, seconds / 60))
+    if "source_requests" in {row[1] for row in db.execute("PRAGMA table_info(discovery_runs)")}:
+        for row in db.execute("""SELECT data_origin, SUM(source_requests) AS n FROM discovery_runs
+                                 GROUP BY data_origin"""):
+            result[row["data_origin"]]["source_requests"] = row["n"] or 0
+    return result
+
+
+def api_metrics(db, present):
+    """Paid Claude API usage, split by whether the run read fixture or real data."""
+    empty = {"requests": 0, "outcomes": {}, "input_tokens": 0, "output_tokens": 0,
+             "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0,
+             "estimated_cost_usd": None, "unpriced_requests": 0, "models": [], "pricing_sources": []}
+    result = {origin: dict(empty, outcomes={}, models=[], pricing_sources=[]) for origin in ORIGINS}
+    if "api_calls" not in present:
+        return result
+    for row in db.execute("""
+        SELECT r.data_origin AS origin, COUNT(*) AS requests,
+               SUM(a.input_tokens) AS input, SUM(a.output_tokens) AS output,
+               SUM(a.cache_creation_input_tokens) AS cache_write,
+               SUM(a.cache_read_input_tokens) AS cache_read,
+               SUM(a.cost_usd) AS cost,
+               SUM(a.cost_usd IS NULL AND a.outcome != 'api_error') AS unpriced,
+               GROUP_CONCAT(DISTINCT a.model_served) AS models,
+               GROUP_CONCAT(DISTINCT a.pricing_source) AS sources
+        FROM api_calls a JOIN discovery_runs r ON r.run_id = a.run_id
+        GROUP BY r.data_origin"""):
+        result[row["origin"]].update(
+            requests=row["requests"], input_tokens=row["input"], output_tokens=row["output"],
+            cache_creation_input_tokens=row["cache_write"], cache_read_input_tokens=row["cache_read"],
+            estimated_cost_usd=row["cost"], unpriced_requests=row["unpriced"],
+            models=sorted((row["models"] or "").split(",")) if row["models"] else [],
+            pricing_sources=sorted((row["sources"] or "").split(",")) if row["sources"] else [],
+        )
+    for row in db.execute("""SELECT r.data_origin AS origin, a.outcome, COUNT(*) AS n
+                             FROM api_calls a JOIN discovery_runs r ON r.run_id = a.run_id
+                             GROUP BY r.data_origin, a.outcome"""):
+        result[row["origin"]]["outcomes"][row["outcome"]] = row["n"]
     return result
 
 
@@ -419,8 +572,17 @@ def activity_period(db, present):
     return {"start": min(stamps).isoformat(), "end": max(stamps).isoformat()}
 
 
-def limitations(discovery, review, evaluation):
+def limitations(discovery, review, evaluation, api=None):
     notes = []
+    api = api or {}
+    claude_requests = sum(api.get(origin, {}).get("requests", 0) for origin in ORIGINS)
+    if claude_requests:
+        notes.append("Claude proposals are AI-generated and unverified until a reviewer checks them; "
+                     "a staged Claude candidate is not evidence of a correct extraction.")
+        unpriced = sum(api[origin]["unpriced_requests"] for origin in ORIGINS)
+        notes.append("Claude costs are estimates from the token counts the API reported and the listed "
+                     "or configured prices; your Anthropic invoice is authoritative."
+                     + (f" {unpriced} request(s) had no known price and are excluded." if unpriced else ""))
     real, fixture = discovery["real"], discovery["fixture"]
     if not real["runs_total"]:
         notes.append("No real-world discovery runs are recorded. Every discovery number comes from "
@@ -458,6 +620,7 @@ def collect(path, catalog, now=utc_now):
         if "candidates" not in present:
             raise ValueError(f"{path.name} is not a research staging database.")
         discovery = discovery_metrics(db, present)
+        api = api_metrics(db, present)
         review = review_metrics(db)
         publication = publication_metrics(db, present, review, catalog)
         evaluation = evaluation_metrics(db, present)
@@ -478,9 +641,10 @@ def collect(path, catalog, now=utc_now):
             "platform": platform.system(),
         },
         "discovery": discovery,
+        "claude_api": api,
         "review": review,
         "publication": publication,
         "evaluation": evaluation,
         "definitions": DEFINITIONS,
-        "limitations": limitations(discovery, review, evaluation),
+        "limitations": limitations(discovery, review, evaluation, api),
     }

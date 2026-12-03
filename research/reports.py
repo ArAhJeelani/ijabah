@@ -36,7 +36,9 @@ def discovery_rows(metrics):
         ("  completed / failed / interrupted / unfinished",
          " / ".join(number(metrics[key]) for key in
                     ("runs_completed", "runs_failed", "runs_interrupted", "runs_unfinished"))),
+        ("Source API requests", number(metrics["source_requests"])),
         ("Narrations examined", number(metrics["narrations_examined"])),
+        ("Narrations retrieved", number(metrics["narrations_retrieved"])),
         ("Unique narration references processed", number(metrics["unique_references_processed"])),
         ("Candidate supplications extracted", number(metrics["candidates_extracted"])),
         ("Unique candidates extracted", number(metrics["unique_candidates_extracted"])),
@@ -50,6 +52,26 @@ def discovery_rows(metrics):
         ("Duplicate warnings at discovery", number(metrics["duplicate_warnings_at_discovery"])),
         ("Average processing time per narration", milliseconds(metrics["avg_processing_seconds"])),
         ("Throughput", decimal(metrics["narrations_per_minute"], " narrations/min")),
+    ]
+
+
+def dollars(value):
+    return NOT_MEASURED if value is None else f"${value:,.4f}"
+
+
+def api_rows(api):
+    outcomes = ", ".join(f"{name} {count:,}" for name, count in sorted(api["outcomes"].items())) or "—"
+    return [
+        ("Claude API requests", number(api["requests"])),
+        ("  outcomes", outcomes),
+        ("Input tokens", number(api["input_tokens"])),
+        ("Output tokens (includes thinking)", number(api["output_tokens"])),
+        ("Cache write / read tokens",
+         f"{number(api['cache_creation_input_tokens'])} / {number(api['cache_read_input_tokens'])}"),
+        ("Estimated cost (USD)", dollars(api["estimated_cost_usd"])),
+        ("Requests without a known price", number(api["unpriced_requests"])),
+        ("Models that answered", ", ".join(api["models"]) or "—"),
+        ("Pricing source", "; ".join(api["pricing_sources"]) or "—"),
     ]
 
 
@@ -200,6 +222,10 @@ def render_text(report):
         metrics = report["discovery"][origin]
         rows = discovery_rows(metrics) if metrics["runs_total"] else [("Status", "No runs recorded")]
         sections.append(text_table(f"Discovery · {ORIGIN_LABELS[origin]}", rows))
+    for origin in ("real", "fixture"):
+        api = report.get("claude_api", {}).get(origin)
+        if api and api["requests"]:
+            sections.append(text_table(f"Claude API · {ORIGIN_LABELS[origin]}", api_rows(api)))
     review = report["review"]
     statuses = review["candidates_by_status"]
     chart = [(f"  {status:<12} {bar(count, review['candidates_total'])}", f"{count:,}")
@@ -249,6 +275,15 @@ def render_markdown(report):
                     markdown_table(discovery_rows(metrics))]
         else:
             out.append("No runs recorded.")
+    out += ["", "## Claude API usage", ""]
+    used = False
+    for origin in ("real", "fixture"):
+        api = report.get("claude_api", {}).get(origin)
+        if api and api["requests"]:
+            used = True
+            out += [f"### {ORIGIN_LABELS[origin]}", "", markdown_table(api_rows(api)), ""]
+    if not used:
+        out.append("No Claude API requests recorded. Rule-based extraction makes no paid calls.")
     review = report["review"]
     out += ["", "## Human review", "", markdown_table(review_rows(review)), "", "```text"]
     out += [f"{status:<12} {bar(count, review['candidates_total'])} {count:,}"

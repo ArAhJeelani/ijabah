@@ -37,11 +37,66 @@ The default batch examines up to five narrations. Use `--limit` to change the ba
 
 In the dashboard, open the candidate, follow its source URL and compare the entire passage, exact excerpt, speaker, context and any duplicate warnings. Reject it or request correction with a reviewer name and note. To bring a candidate forward, request correction if its status is pending, then prepare a reviewed JSON array using the fields in `pilot.json` as a template. Keep the same collection and reference. Supply the actual date you verified the source, the exact confirmed excerpt, title, context and at least one confirmed category. If including an English translation, supply its attribution and reuse basis. Leave discovery-only fields out of the reviewed file. Import it using `manage.py --db research/demo.sqlite3 import reviewed.json --correction` and reopen the dashboard to record a separate approval. For real review, use the actual private database path in place of the demo path. Discovery candidates have no verification date, and the publisher accepts only the reviewed record with an explicit matching approval.
 
-### Enable live discovery later
+## Live discovery
 
-Request an API key and confirm the permitted storage, display and reuse of the Arabic and any English text with Sunnah.com. Implement a `SourceProvider` that uses the documented collection endpoints, maps provider references to canonical URLs, sets a request timeout and minimum interval, and reads the credential server-side from an environment variable such as `SUNNAH_API_KEY`. The current CLI runs only the fixture provider and makes no network calls. The batch runner supports bounded retries for provider-declared transient failures, honors the provider's configured request interval and defers a batch when a retry delay exceeds its wait budget. [Sunnah.com developer information](https://sunnah.com/developers)
+Discovery has three sources and two extractors.
 
-An LLM can be added behind the `Extractor` interface to propose spans and draft metadata. Keep the retrieval fields fixed and validate the proposed span against the original Arabic before staging. The agent runs when invoked from the CLI. A future read-and-stage schedule can use the same batch limits and report without access to the review or publishing commands.
+| `--source` | What it reads | Network | Counted as |
+| --- | --- | --- | --- |
+| `fixture` (default) | the checked-in pilot | none | development fixture |
+| `sunnah-api` | the official Sunnah.com API ([sources.py](sources.py)) | `api.sunnah.com` | real-world |
+| `dataset` | a local JSON file you are licensed to use, such as an offline export from Sunnah.com | none | real-world |
+
+| `--extractor` | How it proposes a supplication | Cost |
+| --- | --- | --- |
+| `rules` (default) | quoted-invocation keyword rule | free |
+| `claude` | Claude reads the narration and returns structured JSON ([claude_extractor.py](claude_extractor.py)) | one paid API request per narration |
+
+### Sunnah.com access and reuse
+
+The API is documented in the official OpenAPI spec (`spec.v1.yml` in the [sunnah-com/api](https://github.com/sunnah-com/api) repository).
+
+- **Base URL and key.** The base URL is `https://api.sunnah.com/v1/`. The key goes in the `X-API-Key` header.
+- **Getting a key.** Keys are granted by opening a "Request for API access" issue on that repository. The request asks for your purpose and your expected requests per second and per day, and each key gets its own limits.
+- **Endpoint.** The provider calls only the documented `GET /hadiths?collection=…&limit=…&page=…` endpoint, which returns narrations in a stable order (`englishURN`). It never scrapes web pages.
+- **Reuse terms are not published.** Neither the spec nor the repository states terms for storing or republishing the text, and the repository has no license. Ask about storage, display and redistribution of the Arabic in your access request, and keep their reply.
+- **Licensed datasets.** If Sunnah.com offers you an offline export instead, convert it to the `pilot.json` source-field format (`collection`, `reference`, `source_url`, `source_arabic`) and use `--source dataset`.
+
+What the provider stores, and how it protects the source and your quota:
+
+- **Stored text.** It saves the Arabic body with HTML tags removed. No character inside the text is changed, which matches the pilot convention. It also saves the canonical `https://sunnah.com/{collection}:{number}` URL, the reference and the retrieval time.
+- **Request pacing.** Requests are at least `SUNNAH_MIN_INTERVAL_SECONDS` apart (default 1 second), with a 15-second timeout.
+- **Retries.** Timeouts, 5xx errors and 429 responses are retried at most three times. A `Retry-After` longer than 30 seconds defers the batch instead.
+- **Daily budget.** `SUNNAH_DAILY_REQUEST_LIMIT` (optional) refuses a run that could exceed your daily allowance.
+- **Batch size.** Live batches are capped at 5 narrations.
+- **Resuming.** A cursor per source and collection, stored in `discovery_cursors`, makes each run resume where the last one stopped. An interrupted run never moves the cursor. Pass `--offset N` to re-examine from a chosen position; repeated references are skipped.
+
+### Claude-assisted extraction
+
+The extractor sends only the narration's collection, reference and Arabic text. It sends no user data, reviewer names or notes.
+
+It asks for JSON matching a fixed schema (`output_config.format`) and validates the reply again with Pydantic (`ClaudeProposal`). The schema has no field for the source text, reference or URL. Those are copied from the retrieved narration by code, so Claude cannot change them.
+
+How each kind of reply is handled:
+
+- **Excerpt not found exactly once.** The candidate is staged as `needs_review` with Claude's text left unchanged and a note explaining why.
+- **Malformed reply, refusal or truncated reply.** The narration is recorded as an extraction failure, and its token cost is still recorded.
+- **Authentication, model or network errors.** The batch stops and is recorded as interrupted. Nothing is staged and the cursor does not move.
+
+Model and cost settings:
+
+- **Model.** Set it with `--claude-model` or `IJABAH_CLAUDE_MODEL` (default `claude-opus-5-5`). Effort is set with `--claude-effort` or `IJABAH_CLAUDE_EFFORT` (default `medium`).
+- **Refusal fallback.** Requests opt into server-side refusal fallback (`fallbacks="default"`). The model that actually answered is recorded and priced.
+- **Pricing.** Prices come from Anthropic's pricing page, checked 2026-12-02 (see `PRICES_USD_PER_MTOK`). Override them with `IJABAH_CLAUDE_PRICE_INPUT` and `IJABAH_CLAUDE_PRICE_OUTPUT` (USD per million tokens). A model with no known price is reported as unpriced, never guessed.
+
+Every Claude candidate is an unverified discovery. Approving it still requires importing a manually verified record as a correction, then a separate human approval. `publish` is unchanged.
+
+### Safety switches
+
+- **`--preview`** prints the source, start position, the most requests each API could receive, whether a real run would incur charges, and which keys are set. It makes no network call and writes nothing.
+- **`--extractor claude` needs `--approve-claude-charges`.** Without it, the command stops before any request.
+- **`--dry-run` cannot be combined with Claude.** A dry run writes nothing, so its spending would go unrecorded.
+- **Credentials come only from environment variables:** `SUNNAH_API_KEY` and `ANTHROPIC_API_KEY`. Never put them in files inside the repository.
 
 ## Metrics and evaluation
 
@@ -141,3 +196,43 @@ On macOS or Linux, use `research/.venv/bin/python` in place of the Windows inter
 Importing the same file twice should show five added on the first run and five unchanged on the second. Use the dashboard to view each record and record a decision. To revise a candidate, request correction, edit a copy of the record, then run `python research/manage.py import corrected.json --correction`. The corrected version requires a new approval. An approval includes a reviewer name, a note and confirmation that the source, excerpt, context, grade and reuse rights were checked.
 
 After real approval, run `python research/manage.py publish` using the environment above. Run the normal frontend dev or build command. Confirm an approved entry appears in Discover, matches both assigned categories, links to its original hadith and can be saved and scheduled. A published build contains the exported entries, so rebuild and redeploy after adding or withdrawing approval. The tests exercise all five through an isolated export using fixture decisions. The supplied catalog starts empty and the real review queue remains pending.
+
+## WSL / Linux command reference
+
+The virtual environment in `research/.venv` was created under WSL. Run these from the `ijabah` directory inside WSL (`cd "/mnt/c/Users/<you>/OneDrive/Documents/ChatGPT/One Dua Away/ijabah"`).
+
+```bash
+PY="research/.venv/bin/python -X utf8"
+M="$PY research/manage.py"
+
+# 1. Test everything offline (mocked APIs, no charges)
+$PY -m unittest discover -s research -v
+
+# Credentials for this shell session only (never commit them)
+export SUNNAH_API_KEY='…'          # from your Sunnah.com access request
+export ANTHROPIC_API_KEY='…'       # only for --extractor claude
+
+# 2. Small live batch, free rule-based extraction
+$M discover --source sunnah-api --collection bukhari --preview
+$M discover --source sunnah-api --collection bukhari --limit 5
+
+# 3. Live batch with Claude (paid): preview first, then approve the charges
+$M discover --source sunnah-api --collection muslim --extractor claude --preview
+$M discover --source sunnah-api --collection muslim --extractor claude --approve-claude-charges
+
+# 4. View newly discovered candidates
+$M list --discovered --status pending
+$M show hadith-muslim-2722
+
+# 5. Human review
+$M dashboard
+
+# 6. Metrics report
+$M metrics
+$M metrics --format markdown --output research/metrics-report.md
+
+# 7. Publish only verified, approved records
+$M publish
+```
+
+Discovery, review and metrics tables share `research/staging.sqlite3` by default. Use `--db PATH` (before the subcommand) to practise on a separate database.
