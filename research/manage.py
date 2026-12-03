@@ -45,8 +45,8 @@ def dashboard(path):
             records = queue(db)
             for number, (record, status) in enumerate(records, 1):
                 print(f"{number}. [{status}] {record.id} · {record.title!r}")
-        selection = input("Candidate number, or Enter to quit: ").strip()
-        if not selection:
+        selection = input("Candidate number, or Enter (or q) to quit: ").strip()
+        if selection.lower() in {"", "q", "quit", "exit"}:
             return
         if not selection.isdecimal() or len(selection) > 8 or not 1 <= int(selection) <= len(records):
             print("Select a listed candidate.")
@@ -57,6 +57,8 @@ def dashboard(path):
             display(reviewed)
         action = input("approve / reject / request-correction / Enter to go back: ").strip()
         if action not in {"approve", "reject", "request-correction"}:
+            if action:
+                print(f"'{action}' is not an option. Type approve, reject or request-correction. Nothing was saved.")
             continue
         if action == "approve" and reviewed["record_type"] == "unverified_discovery":
             print("Import a manually verified source record as a correction before approval.")

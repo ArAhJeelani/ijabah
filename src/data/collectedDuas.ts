@@ -19,22 +19,6 @@ export const collectedDuas: Dua[] = [
       "‘A’ishah asked the Prophet ﷺ what she should say if she knew which night was Laylatul Qadr, and he taught her these words.",
   },
   {
-    id: "hadith-sayyidul-istighfar",
-    title: "Sayyidul Istighfar · the best way to seek forgiveness",
-    arabic:
-      "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَٰهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَىٰ عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي، فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ",
-    translation:
-      "O Allah, You are my Lord; there is no god but You. You created me and I am Your servant. I hold to Your covenant and Your promise as much as I am able. I seek refuge in You from the evil of what I have done. I acknowledge Your favour upon me, and I acknowledge my sin, so forgive me, for none forgives sins except You.",
-    translationAttribution: "Ijabah · English rendering",
-    transliteration:
-      "Allāhumma anta rabbī lā ilāha illā anta, khalaqtanī wa ana ʿabduka, wa ana ʿalā ʿahdika wa waʿdika mā istaṭaʿtu, aʿūdhu bika min sharri mā ṣanaʿtu, abū’u laka bi-niʿmatika ʿalayya, wa abū’u laka bi-dhanbī, faghfir lī, fa-innahu lā yaghfiru dh-dhunūba illā anta.",
-    category: "Forgiveness",
-    reference: "Sahih al-Bukhari 6306",
-    url: "https://sunnah.com/bukhari:6306",
-    context:
-      "The Prophet ﷺ called this the master of seeking forgiveness: whoever says it with certainty in the day and dies before evening, or at night and dies before morning, is among the people of Paradise.",
-  },
-  {
     id: "hadith-greatest-name",
     title: "Calling Allah by His Greatest Name",
     arabic:
