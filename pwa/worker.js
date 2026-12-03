@@ -2,7 +2,7 @@
 const cachePrefix = "ijabah-static-";
 const legacyCachePrefix = "ijtaba-static-";
 const staticPaths = new Set(PRECACHE);
-const appRoute = /^\/(?:discover(?:\/prophetic|\/when-to-make-dua|\/ummah|\/uplifters|\/profiles(?:\/[^/]+)?)?|login|signup|forgot-password|auth\/callback|account(?:\/password)?|my-duas|calendar|tahajjud|about)?\/?$/;
+const appRoute = /^\/(?:discover(?:\/prophetic|\/when-to-make-dua|\/ummah|\/uplifters|\/azkar|\/profiles(?:\/[^/]+)?)?|login|signup|forgot-password|auth\/callback|account(?:\/password)?|my-duas|journey|calendar|tahajjud|about)?\/?$/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {

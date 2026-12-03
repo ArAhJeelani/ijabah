@@ -8,6 +8,7 @@ const libraryLinks = [
   ["/discover/prophetic", "Prophetic Du’as"],
   ["/discover/profiles", "Du’a Profiles"],
   ["/discover/when-to-make-dua", "When to Make Du’a"],
+  ["/discover/azkar", "Azkar"],
 ];
 
 export function DiscoverSections() {
@@ -36,7 +37,7 @@ export function DiscoverReflections() {
         </Link>
         <Link className="discover-reflection-card" to="/discover/ummah">
           <HeartHandshake size={20} aria-hidden="true" />
-          <span><strong>Don’t Forget the Ummah</strong><small>Make du’a for Palestine, Congo, and Sudan.</small></span>
+          <span><strong>The Ummah Corner</strong><small>Don’t forget the Ummah: make du’a, understand, and help Palestine, Sudan and Congo.</small></span>
           <ArrowUpRight size={17} aria-hidden="true" />
         </Link>
       </div>

@@ -4,7 +4,7 @@ export const ummahDua: Dua = {
   id: "community-ummah",
   title: "Don’t Forget the Ummah",
   category: "Community",
-  reference: "Suggested community dua",
+  reference: "Composed supplication · not from the Qur’an or hadith",
   context: "A prayer for people facing fear, hunger, displacement, and oppression.",
   arabic: `اللهم انصر المستضعفين من المسلمين في كل مكان،
 اللهم احفظ أهل فلسطين، وأهل السودان، وأهل الكونغو،

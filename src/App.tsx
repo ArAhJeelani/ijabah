@@ -36,8 +36,9 @@ const MyDuasPage = lazy(() => import("./components/MyDuasPage").then(({ MyDuasPa
 const DuaCalendar = lazy(() => import("./components/DuaCalendar").then(({ DuaCalendar }) => ({ default: DuaCalendar })));
 const DuaProfilesPage = lazy(() => import("./components/DuaProfiles").then(({ DuaProfilesPage }) => ({ default: DuaProfilesPage })));
 const DuaMomentsPage = lazy(() => import("./components/DuaMomentsPage"));
-const UmmahReminderPage = lazy(() => import("./components/UmmahReminderPage"));
+const UmmahCorner = lazy(() => import("./components/UmmahCorner"));
 const UpliftersPage = lazy(() => import("./components/UpliftersPage"));
+const AzkarPage = lazy(() => import("./components/AzkarPage"));
 const Arrival = lazy(() => import("./components/Arrival").then(({ Arrival }) => ({ default: Arrival })));
 
 function Navbar() {
@@ -187,11 +188,6 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
           <button type="button" className="desert-replay" onClick={onReplayIntro}>
             Replay the Three Ways intro
           </button>
-          {import.meta.env.DEV && (
-            <Link className="desert-replay" to="/?preview=welcome">
-              Preview welcome
-            </Link>
-          )}
         </div>
       </section>
       <TodaysDua />
@@ -608,7 +604,7 @@ export default function App() {
     document.title =
       ({
         "/discover": "Discover Du’as",
-        "/discover/ummah": "Don’t Forget the Ummah",
+        "/discover/ummah": "The Ummah Corner",
         "/discover/uplifters": "Uplifters",
         "/discover/when-to-make-dua": "When to Make Du?a",
         "/discover/prophetic": "Prophetic Du’as",
@@ -672,8 +668,9 @@ export default function App() {
               }} />} />
               <Route path="/discover" element={<Discover key="all" />} />
               <Route path="/discover/when-to-make-dua" element={<DuaMomentsPage />} />
-              <Route path="/discover/ummah" element={<UmmahReminderPage />} />
+              <Route path="/discover/ummah" element={<UmmahCorner />} />
               <Route path="/discover/uplifters" element={<UpliftersPage />} />
+              <Route path="/discover/azkar" element={<AzkarPage />} />
               <Route path="/discover/prophetic" element={<Discover key="prophetic" prophetic />} />
               <Route path="/discover/profiles/:profileId?" element={<DuaProfilesPage />} />
               <Route path="/my-duas" element={<MyDuasPage />} />

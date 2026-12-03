@@ -144,6 +144,9 @@ test('legacy profile schedules and follows survive when profiles are empty, hidd
   }
   assert.deepEqual(duaProfiles.map(({id}) => id),
     ['students', 'parents', 'marriage-family', 'new-muslims', 'daily-essentials']);
+  for (const profile of duaProfiles)
+    assert.equal(resolveProfileItems(profile.id, duas).length, new Set(profile.duaIds).size,
+      `every du’a id in the ${profile.id} profile exists in the library`);
 });
 
 test('profile reminders require usable public du’as and preserve unrelated schedules', () => {
@@ -152,14 +155,17 @@ test('profile reminders require usable public du’as and preserve unrelated sch
     ...schedules[0], id: 'student-schedule', target: {kind: 'profile', id: 'students'},
   };
   const profile = findDuaProfile('students')!;
-  assert.deepEqual(resolveProfileItems(profile.id, duas), []);
-  assert.equal(upsertSchedule(schedules, target, duas), schedules);
+  assert.ok(resolveProfileItems(profile.id, duas).length > 0, 'the Students profile ships with du’as');
   assert.equal(upsertSchedule(schedules, {...target, target: {kind: 'profile', id: 'career'}}, duas), schedules);
 
   const originalIds = profile.duaIds;
   const knowledge = duas.find(dua => dua.id === 'knowledge')!;
   const library = [...duas, {...knowledge, id: 'private', personal: true}];
   try {
+    profile.duaIds = [];
+    assert.deepEqual(resolveProfileItems(profile.id, duas), []);
+    assert.equal(upsertSchedule(schedules, target, duas), schedules);
+
     profile.duaIds = ['missing', 'private'];
     assert.deepEqual(resolveProfileItems(profile.id, library), []);
     assert.equal(upsertSchedule(schedules, target, library), schedules);

@@ -1,4 +1,5 @@
 import { approvedDuas } from "./approvedDuas.ts";
+import { collectedDuas } from "./collectedDuas.ts";
 import { propheticDuas } from "./propheticDuas.ts";
 import { quranDuas } from "./quranDuas.ts";
 import { ummahDua } from "./ummahDua.ts";
@@ -61,6 +62,7 @@ export const duas: Dua[] = [
   },
   ...propheticDuas,
   ...quranDuas,
+  ...collectedDuas,
   ...approvedDuas,
   ummahDua,
 ];
