@@ -6,11 +6,10 @@ import { exchangeAuthCallback, profileFirstName, submitAuth, type AuthMode } fro
 import { useAuth } from "../state/Auth";
 import { useCollection } from "../state/Collection";
 import { preloadDawnIntro } from "./AuthWelcome";
-import { SignupOnboarding } from "./SignupOnboarding";
+import { SigninOnboarding, SignupOnboarding } from "./SignupOnboarding";
 import "./account.css";
 
 const copy = {
-  login: ["Welcome back to Ijabah", "Return to your du’as and the quiet moments you’ve set aside for them.", "Sign in"],
   forgot: ["Reset your password", "We’ll send a link to the email on your account.", "Send reset link"],
   password: ["Choose a new password", "Use at least 12 characters.", "Update password"],
 };
@@ -94,12 +93,24 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     />;
   }
 
+  if (mode === "login") {
+    return <SigninOnboarding
+      credentials={<AccountFields mode="login" />}
+      onSignIn={submit}
+      available={Boolean(supabase)}
+      signedIn={Boolean(session)}
+      loading={loading}
+      busy={busy}
+      error={error}
+      status={status}
+    />;
+  }
+
   const [title, text, label] = copy[mode];
   return <AccountLayout title={title} text={text}>
     {!supabase ? <p>Account sign-in is currently unavailable.</p> :
       loading ? <p role="status">Checking your session…</p> :
       mode === "password" && !session ? <p><Link to="/forgot-password">Request a password reset link</Link></p> :
-      session && mode === "login" ? <Link className="account-action" to="/">Continue to Ijabah</Link> :
       <form onSubmit={submit} className="account-form">
         <fieldset disabled={busy}>
           <AccountFields mode={mode} />
@@ -109,8 +120,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     {status && <p className="account-notice" role="status">{status}</p>}
     {error && <p className="account-notice account-notice-error" role="alert">{error}</p>}
     <nav className="account-links" aria-label="Account options">
-      {mode !== "login" && <Link to="/login">Sign in</Link>}
-      {mode === "login" && <><Link to="/forgot-password">Forgot password?</Link><Link to="/signup">Create an account</Link></>}
+      <Link to="/login">Sign in</Link>
       <Link to="/discover">Browse du’as</Link>
     </nav>
   </AccountLayout>;

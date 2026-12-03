@@ -277,3 +277,80 @@ export function SignupOnboarding({
     </main>
   );
 }
+
+type SigninOnboardingProps = {
+  credentials: ReactNode;
+  onSignIn: (event: FormEvent<HTMLFormElement>) => void;
+  available: boolean;
+  signedIn: boolean;
+  loading: boolean;
+  busy: boolean;
+  error: string;
+  status: string;
+};
+
+export function SigninOnboarding({ credentials, onSignIn, available, signedIn, loading, busy, error, status }: SigninOnboardingProps) {
+  return (
+    <main className="signup-onboarding" data-step="account" data-direction="forward" data-intention="calm">
+      <header className="signup-onboarding-header">
+        <Link to="/discover" className="signup-onboarding-brand" aria-label="Ijabah, discover du’as">
+          <img src="/assets/ijabah-logo-desert-sky.jpg" width={48} height={48} alt="" />
+          <span>Ijabah</span>
+        </Link>
+        <Link to="/discover" className="signup-onboarding-exit">Browse du’as <ArrowRight size={16} aria-hidden="true" /></Link>
+      </header>
+
+      <div className="signup-onboarding-layout">
+        <div className="signup-onboarding-content">
+          <section className="signup-onboarding-step" aria-labelledby="signin-title">
+            <h1 id="signin-title" className="signup-onboarding-title" tabIndex={-1}>
+              <AnimatedText text="Welcome back." />
+            </h1>
+            {signedIn ? (
+              <div className="signup-onboarding-actions">
+                <Link className="signup-onboarding-primary" to="/">Continue to Ijabah <ArrowRight size={19} aria-hidden="true" /></Link>
+              </div>
+            ) : (
+              <>
+                <p className="signup-onboarding-description">Return to your du’as and the quiet moments you’ve set aside for them.</p>
+                {!available ? <p className="signup-onboarding-notice">Account sign-in is currently unavailable.</p> :
+                  loading ? <p role="status">Checking your session…</p> :
+                  <form className="account-form" onSubmit={onSignIn}>
+                    <fieldset disabled={busy}>
+                      {credentials}
+                      <div className="signup-onboarding-actions">
+                        <button className="signup-onboarding-primary" type="submit">
+                          {busy ? "Signing in…" : "Sign in"} <ArrowRight size={19} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </fieldset>
+                  </form>}
+                {status && <p className="signup-onboarding-notice" role="status">{status}</p>}
+                {error && <p className="signup-onboarding-notice" data-error="true" role="alert">{error}</p>}
+              </>
+            )}
+          </section>
+
+          {!signedIn && (
+            <p className="signup-onboarding-footer">
+              <Link to="/forgot-password">Forgot password?</Link> · New to Ijabah? <Link to="/signup">Create an account</Link>
+            </p>
+          )}
+        </div>
+
+        <aside className="signup-onboarding-scene" aria-label="Your Ijabah space">
+          <div className="signup-onboarding-scene-art" aria-hidden="true" />
+          <div className="signup-onboarding-scene-light" aria-hidden="true" />
+          <div className="signup-onboarding-scene-orbit" aria-hidden="true" />
+          <div className="signup-onboarding-scene-caption">
+            <span className="signup-onboarding-scene-icon">
+              {signedIn ? <Check size={24} aria-hidden="true" /> : <BookOpen size={24} aria-hidden="true" />}
+            </span>
+            <h2>Your du’as, close at hand</h2>
+            <p>Pick up where you left off.</p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  );
+}
