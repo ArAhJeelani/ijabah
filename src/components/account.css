@@ -46,8 +46,6 @@
 
 .account-section .account-form { margin-bottom: 0; }
 .account-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
-.account-name-step { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 1rem; }
-.account-name-step button { min-height: 44px; }
 
 .account-action,
 .account-content a.account-action {

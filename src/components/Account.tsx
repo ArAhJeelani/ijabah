@@ -6,11 +6,11 @@ import { exchangeAuthCallback, profileFirstName, submitAuth, type AuthMode } fro
 import { useAuth } from "../state/Auth";
 import { useCollection } from "../state/Collection";
 import { preloadDawnIntro } from "./AuthWelcome";
+import { SignupOnboarding } from "./SignupOnboarding";
 import "./account.css";
 
 const copy = {
   login: ["Welcome back to Ijabah", "Return to your du’as and the quiet moments you’ve set aside for them.", "Sign in"],
-  signup: ["Make space for your du’as", "Keep the prayers you return to close, wherever life takes you.", "Create account"],
   forgot: ["Reset your password", "We’ll send a link to the email on your account.", "Send reset link"],
   password: ["Choose a new password", "Use at least 12 characters.", "Update password"],
 };
@@ -26,43 +26,36 @@ function AccountLayout({ title, text, children }: { title: string; text?: string
   </main>;
 }
 
-function FirstNamePrompt({ onContinue }: { onContinue: (name: string) => void }) {
-  const [error, setError] = useState("");
+function AccountFields({ mode }: { mode: AuthMode }) {
+  const [show, setShow] = useState(false);
+  const passwordType = show ? "text" : "password";
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = String(new FormData(event.currentTarget).get("firstName") ?? "").trim();
-    if (!name || name.length > 80) {
-      setError("Enter a first name of up to 80 characters.");
-      return;
-    }
-    onContinue(name);
-  }
-
-  return <AccountLayout title="What is your name?" text="So we can greet you by name.">
-    <form className="account-form" onSubmit={submit}>
-      <label>First name<input name="firstName" autoComplete="given-name" maxLength={80} required /></label>
-      <button type="submit" className="account-action">Continue</button>
-    </form>
-    {error && <p className="account-notice account-notice-error" role="alert">{error}</p>}
-    <nav className="account-links" aria-label="Account options">
-      <Link to="/login">Already have an account? Sign in</Link>
-      <Link to="/discover">Browse du’as</Link>
-    </nav>
-  </AccountLayout>;
+  return <>
+    {mode !== "password" && <label>Email<input name="email" type="email" autoComplete="email" required /></label>}
+    {mode !== "forgot" && <>
+      <label>
+        Password
+        <input name="password" type={passwordType} minLength={mode === "login" ? undefined : 12}
+          autoComplete={mode === "login" ? "current-password" : "new-password"} required />
+      </label>
+      <button className="account-visibility" type="button" aria-pressed={show} onClick={() => setShow(!show)}>
+        {show ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />} {show ? "Hide password" : "Show password"}
+      </button>
+    </>}
+    {(mode === "signup" || mode === "password") && (
+      <label>Confirm password<input name="confirmation" type={passwordType} autoComplete="new-password" minLength={12} required /></label>
+    )}
+  </>;
 }
 
 export function AuthForm({ mode }: { mode: AuthMode }) {
   if (mode === "login" || mode === "signup") preloadDawnIntro();
   const { session, loading } = useAuth();
   const navigate = useNavigate();
-  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [title, text, label] = copy[mode];
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>, firstName = "") => {
     event.preventDefault();
     if (!supabase || busy) return;
     const form = new FormData(event.currentTarget);
@@ -88,33 +81,28 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     }
   };
 
-  if (mode === "signup" && !firstName && !session) {
-    return <FirstNamePrompt onContinue={setFirstName} />;
+  if (mode === "signup") {
+    return <SignupOnboarding
+      credentials={<AccountFields mode="signup" />}
+      onCreateAccount={submit}
+      available={Boolean(supabase)}
+      signedIn={Boolean(session)}
+      loading={loading}
+      busy={busy}
+      error={error}
+      status={status}
+    />;
   }
 
+  const [title, text, label] = copy[mode];
   return <AccountLayout title={title} text={text}>
     {!supabase ? <p>Account sign-in is currently unavailable.</p> :
       loading ? <p role="status">Checking your session…</p> :
       mode === "password" && !session ? <p><Link to="/forgot-password">Request a password reset link</Link></p> :
-      session && (mode === "login" || mode === "signup") ? <Link className="account-action" to="/">Continue to Ijabah</Link> :
+      session && mode === "login" ? <Link className="account-action" to="/">Continue to Ijabah</Link> :
       <form onSubmit={submit} className="account-form">
         <fieldset disabled={busy}>
-          {mode === "signup" && <div className="account-name-step">
-            <span>First name: <strong>{firstName}</strong></span>
-            <button type="button" className="underlined" onClick={() => {
-              setStatus("");
-              setError("");
-              setFirstName("");
-            }}>Change name</button>
-          </div>}
-          {mode !== "password" && <label>Email<input name="email" type="email" autoComplete="email" required /></label>}
-          {mode !== "forgot" && <>
-            <label>Password<input name="password" type={show ? "text" : "password"} minLength={mode === "login" ? undefined : 12} autoComplete={mode === "login" ? "current-password" : "new-password"} required /></label>
-            <button className="account-visibility" type="button" aria-pressed={show} onClick={() => setShow(!show)}>
-              {show ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />} {show ? "Hide password" : "Show password"}
-            </button>
-          </>}
-          {(mode === "signup" || mode === "password") && <label>Confirm password<input name="confirmation" type={show ? "text" : "password"} autoComplete="new-password" minLength={12} required /></label>}
+          <AccountFields mode={mode} />
           <button className="account-action" type="submit">{busy ? "Please wait…" : label}</button>
         </fieldset>
       </form>}

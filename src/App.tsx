@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   BookOpen,
@@ -626,6 +626,8 @@ export default function App() {
     return <Navigate to="/signup" replace />;
   if (welcomeRequested && loading)
     return <main className="section page" role="status">Opening Ijabah…</main>;
+  if (matchPath("/signup", location.pathname))
+    return <AuthForm mode="signup" />;
   if (opening)
     return (
       <Suspense fallback={<main className="section page" role="status">Opening Ijabah…</main>}>
@@ -673,7 +675,6 @@ export default function App() {
               <Route path="/calendar" element={<DuaCalendar />} />
               <Route path="/tahajjud" element={<Tahajjud />} />
               <Route path="/login" element={<AuthForm key="login" mode="login" />} />
-              <Route path="/signup" element={<AuthForm key="signup" mode="signup" />} />
               <Route path="/forgot-password" element={<AuthForm key="forgot" mode="forgot" />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/account/password" element={<AuthForm key="password" mode="password" />} />
