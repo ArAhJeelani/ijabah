@@ -53,7 +53,7 @@ export function ScheduleDialog({onClose,target,initial,date:initialDate,initialF
     {frequency==='weekdays'&&<fieldset className="weekday-options"><legend>Choose weekdays</legend>{weekdays.map((name,i)=><label key={name}><input type="checkbox" checked={days.includes(i)} onChange={()=>setDays(s=>s.includes(i)?s.filter(n=>n!==i):[...s,i])}/>{name}</label>)}</fieldset>}
     {frequency==='monthly'&&<p className="small">Repeats on day {new Date(date+'T12:00:00').getDate()||'…'} of the month. Months without that date are skipped.</p>}
     <label>Personal note (optional)<textarea maxLength={1000} rows={3} value={note} onChange={e=>setNote(e.target.value)} placeholder="What would you like to bring to this moment?"/></label>
-    <p className="small">Local clock time · {zone}. Schedules follow your device’s timezone when you travel. These are invitations, not obligations. No notifications are sent.</p>
+    <p className="small">Local clock time · {zone}. Schedules follow your device’s timezone when you travel. These are invitations, not obligations. Notifications are sent only to devices where you’ve turned them on in your calendar.</p>
     {initial&&<p className="small">Editing updates this entire repeating schedule.{initial.paused?' This schedule will remain paused.':''}</p>}
     {choice&&!canSchedule&&<p role="status">{unavailable}</p>}
     {error&&<p role="alert">{error}</p>}<button className="button" type="submit" disabled={!canSchedule}>Save schedule ↗</button>

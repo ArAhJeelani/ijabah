@@ -33,3 +33,5 @@ For release acceptance, use two separate browser profiles and at least two test 
 ## Current limits
 
 Google OAuth, self-service account deletion, live push updates, automatic merge, and durable offline cloud writes are not included. Account deletion requires a separately authorized administrative workflow that removes the Auth identity, which cascades to the organizer. Guest copies and downloaded backups remain under the user's control. No hosted project, email delivery or production database is needed for local tests.
+
+Push reminders (optional notifications for saved schedules) are described in docs/push-notifications.md.

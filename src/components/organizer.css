@@ -544,3 +544,47 @@
     animation: none;
   }
 }
+
+/* Reminder notifications panel on the calendar page. */
+.reminder-settings {
+  display: grid;
+  gap: 14px;
+  padding: 28px 0;
+  margin-bottom: 32px;
+  border-block: 1px solid var(--desert-line);
+}
+
+.reminder-settings h3 {
+  margin: 0;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(28px, 4vw, 36px);
+}
+
+.reminder-settings p {
+  margin: 0;
+  max-width: 700px;
+}
+
+.reminder-settings [role="status"] svg {
+  vertical-align: -3px;
+  margin-inline-end: 6px;
+}
+
+.reminder-preferences {
+  max-width: 560px;
+  gap: 12px;
+}
+
+.organizer-form .reminder-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+
+.organizer-form .reminder-check input {
+  width: 20px;
+  min-height: 20px;
+  margin: 0;
+  flex: none;
+}

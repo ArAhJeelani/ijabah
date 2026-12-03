@@ -9,6 +9,7 @@ import {addDays,nextOccurrence,occursOn} from '../utils/schedules';
 import {DuaCard} from './DuaCard';
 import {ScheduleDialog} from './ScheduleDialog';
 import {ScheduleEntry} from './ScheduleEntry';
+import {ReminderSettings} from './ReminderSettings';
 const monthLabel=new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric'});
 const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
@@ -24,7 +25,8 @@ export function DuaCalendar(){
   const upcoming=c.calendarSchedules.map(s=>({s,date:nextOccurrence(s,today,new Date().toTimeString().slice(0,5))})).filter(x=>x.date).sort((a,b)=>(a.date!+a.s.time).localeCompare(b.date!+b.s.time)).slice(0,8);
   const rangeKey=view==='month'?`${year}-${month}`:dates[0];
   function navigate(delta:number){select(view==='week'?addDays(day,delta*7):dateKey(calendarDate(year,month+delta,1)))}
-  return <main className="section page daily-page"><div className="section-heading"><span className="eyebrow">A GENTLE INVITATION TO RETURN</span><h2>My Du’a Calendar</h2><p>Your prayers, in your own time. Invitations to remember, never obligations.</p><p className="small">Local clock time · {Intl.DateTimeFormat().resolvedOptions().timeZone}. No notifications are sent.</p></div>
+  return <main className="section page daily-page"><div className="section-heading"><span className="eyebrow">A GENTLE INVITATION TO RETURN</span><h2>My Du’a Calendar</h2><p>Your prayers, in your own time. Invitations to remember, never obligations.</p><p className="small">Local clock time · {Intl.DateTimeFormat().resolvedOptions().timeZone}. Notifications are off unless you turn them on below.</p></div>
+    <ReminderSettings/>
     <div className="calendar-toolbar"><div className="collection-tabs" aria-label="Calendar view">{(['month','week'] as const).map(v=><button key={v} aria-pressed={view===v} className={view===v?'selected':''} onClick={()=>setView(v)}>{v==='month'?'Month':'Week'}</button>)}</div><div className="calendar-schedule-actions"><Link className="underlined" to="/discover/profiles">Browse Du’a Profiles ↗</Link><button className="button" disabled={!c.items.length&&!c.data.collections.length} onClick={()=>setAdding(true)}><Plus size={16}/> Schedule du’a</button></div></div>
     {!c.items.length&&!c.data.collections.length&&<p className="small">Save a du’a to get started. <Link className="underlined" to="/discover">Browse the library ↗</Link></p>}
     <div className="daily-layout"><section className="daily-calendar" aria-label="Choose a date"><div className="daily-month"><button aria-label={view==='month'?'Previous month':'Previous week'} disabled={year<=1} onClick={()=>navigate(-1)}><ChevronLeft size={20}/></button><h3 aria-live="polite">{view==='month'?monthLabel.format(selected):`${new Date(dates[0]+'T12:00:00').toLocaleDateString()} – ${new Date(dates[6]+'T12:00:00').toLocaleDateString()}`}</h3><button aria-label={view==='month'?'Next month':'Next week'} disabled={year>=9998} onClick={()=>navigate(1)}><ChevronRight size={20}/></button></div>

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
-    "test": "node --experimental-strip-types --test src/utils/*.test.ts src/state/*.test.ts server/*.test.mjs"
+    "test": "node --experimental-strip-types --test src/utils/*.test.ts src/state/*.test.ts server/*.test.mjs supabase/tests/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

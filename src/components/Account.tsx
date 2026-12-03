@@ -5,6 +5,7 @@ import { supabase } from "../state/supabase";
 import { exchangeAuthCallback, profileFirstName, submitAuth, type AuthMode } from "../state/authProtocol";
 import { useAuth } from "../state/Auth";
 import { useCollection } from "../state/Collection";
+import { browserPush, disablePush, supabasePush } from "../state/push";
 import { preloadDawnIntro } from "./AuthWelcome";
 import { SigninOnboarding, SignupOnboarding } from "./SignupOnboarding";
 import "./account.css";
@@ -194,6 +195,13 @@ export function AccountPage() {
     setBusy(true);
     setError("");
     try {
+      // Stop this device's reminders while the session can still remove its record, so
+      // the next person to use this browser does not receive this account's reminders.
+      // Bounded, so a slow network cannot block signing out.
+      await Promise.race([
+        disablePush(browserPush(), supabasePush(supabase!)).catch(() => undefined),
+        new Promise(resolve => setTimeout(resolve, 5000)),
+      ]);
       const { error } = await supabase!.auth.signOut({ scope: "local" });
       if (error) throw error;
       cloud?.discardRecovery();
