@@ -1,6 +1,7 @@
 import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {useAuth} from './Auth';
 import {useCloudOrganizer} from './useCloudOrganizer';
+import {useReadingHistory} from './readingHistory';
 import {emptyData} from './organizerStorage';
 import {duas,type Dua} from '../data/duas';
 import {duaProfileTitle, resolveProfileItems} from '../data/duaProfiles';
@@ -15,6 +16,7 @@ const changedMessage='Stored data changed in another tab. Export any unsaved cha
 
 function useCollectionState(owner:string|undefined, restoring:boolean){
   const cloudState=useCloudOrganizer(owner);
+  const readingHistory=useReadingHistory(owner,restoring);
   const cloud=owner?cloudState:null;
   const stored=useRef<OrganizerStorageSnapshot>(null!);
   if(!stored.current)stored.current=owner || restoring
@@ -115,6 +117,7 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
     return '';
   };
   return {
+    ...readingHistory,
     cloud,data,read,storageError,recoveryRaw,replaceOrganizer,notice,addition,library,save,items:resolve(data.ids),
     announce:setNotice,
     itemsForDay:(date:string)=>resolve(data.days[date]??[]),
@@ -145,6 +148,7 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
     deletePersonal:(id:string)=>{
       if(!data.personal.some(dua=>dua.id===id && dua.personal===true))return;
       if(!set(s=>deletePersonalDua(s,id)))return false;
+      readingHistory.forgetReading(id);
       setRead(ids=>ids.filter(duaId=>duaId!==id));
       if(!owner)setNotice('Personal du’a permanently deleted.');
       return true;

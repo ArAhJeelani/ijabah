@@ -1,9 +1,14 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import type {Dua} from '../data/duas';
 import {useCollection} from '../state/Collection';
 import {OrganizerDialog} from './OrganizerDialog';
 export function DuaReader({items,onClose}:{items:Dua[];onClose:()=>void}){
   const [index,setIndex]=useState(0),[trans,setTrans]=useState(false),c=useCollection(),dua=items[Math.min(index,items.length-1)];
+  const {recordReading}=c;
+  const duaId=dua?.id;
+  useEffect(()=>{
+    if(duaId)recordReading(duaId);
+  },[duaId,recordReading]);
   if(!dua)return null;
   return <OrganizerDialog title="A moment for your du’a" onClose={onClose} onKeyDown={e=>{
     if(e.key==='ArrowRight'){e.preventDefault();setIndex(i=>Math.min(items.length-1,i+1))}

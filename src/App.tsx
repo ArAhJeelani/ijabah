@@ -18,6 +18,7 @@ import { TahajjudCalculator } from "./components/TahajjudCalculator";
 import "./components/arrival.css";
 import { DesertHero } from "./components/DesertHero";
 import { TodaysDua } from "./components/TodaysDua";
+import { ReadingHistory } from "./components/ReadingHistory";
 import { DiscoverReflections, DiscoverSections } from "./components/DiscoverSections";
 import { TahajjudEntrance } from "./components/TahajjudEntrance";
 import { TahajjudCollection } from './components/TahajjudCollection';
@@ -194,6 +195,7 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
         </div>
       </section>
       <TodaysDua />
+      <ReadingHistory />
       <section id="featured" className="section">
         <div className="section-top">
           <Heading
