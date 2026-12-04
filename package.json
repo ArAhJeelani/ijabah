@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
-    "test": "node --experimental-strip-types --test src/utils/*.test.ts src/state/*.test.ts server/*.test.mjs supabase/tests/*.test.ts"
+    "test": "node --experimental-strip-types --test src/utils/*.test.ts src/state/*.test.ts server/*.test.mjs supabase/tests/*.test.ts",
+    "diagnostics": "node --experimental-strip-types scripts/diagnostics.mjs",
+    "browser-check": "node scripts/browser-check.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -22,6 +24,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.0",
+    "playwright-core": "^1.65.2",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
     "vite": "^6.0.0"

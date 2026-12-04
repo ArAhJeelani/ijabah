@@ -40,6 +40,7 @@ const UmmahCorner = lazy(() => import("./components/UmmahCorner"));
 const UpliftersPage = lazy(() => import("./components/UpliftersPage"));
 const AzkarPage = lazy(() => import("./components/AzkarPage"));
 const JourneyPage = lazy(() => import("./components/JourneyPage"));
+const TodayPage = lazy(() => import("./components/TodayPage"));
 const Arrival = lazy(() => import("./components/Arrival").then(({ Arrival }) => ({ default: Arrival })));
 
 function Navbar() {
@@ -87,6 +88,7 @@ function Navbar() {
           }
         }}
       >
+        <NavLink to="/today">Today</NavLink>
         <NavLink to="/discover">Discover</NavLink>
         <NavLink to="/my-duas">
           My Du’as <span id="saved-dua-count" className="count">
@@ -187,6 +189,7 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
           </a>
         </p>
         <div className="desert-intro-actions">
+          <Link className="desert-replay" to="/today">Open your day</Link>
           <button type="button" className="desert-replay" onClick={onReplayIntro}>
             Replay the Three Ways intro
           </button>
@@ -612,6 +615,9 @@ export default function App() {
         "/discover/prophetic": "Prophetic Du’as",
         "/discover/profiles": "Du’a Profiles",
         "/my-duas": "My Du’as",
+        "/today": "Today",
+        "/journey": "My Journey",
+        "/discover/azkar": "Azkar",
         "/calendar": "Du’a Calendar",
         "/tahajjud": "Tahajjud",
         "/signup": "Create an account",
@@ -677,6 +683,7 @@ export default function App() {
               <Route path="/discover/profiles/:profileId?" element={<DuaProfilesPage />} />
               <Route path="/my-duas" element={<MyDuasPage />} />
               <Route path="/journey" element={<JourneyPage />} />
+              <Route path="/today" element={<TodayPage />} />
               <Route path="/calendar" element={<DuaCalendar />} />
               <Route path="/tahajjud" element={<Tahajjud />} />
               <Route path="/forgot-password" element={<AuthForm key="forgot" mode="forgot" />} />

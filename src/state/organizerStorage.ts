@@ -23,6 +23,16 @@ export const emptyData=():OrganizerData=>({version:2,ids:[],personal:[],days:{},
 export const isDuaReference=(id:unknown):id is string=>
   typeof id==='string' && id.trim()!=='' && !Object.hasOwn(Object.prototype,id);
 
+/**
+ * Adds a du'a to My Du'as, or removes it if it is already saved. Saving records when it
+ * was saved; removing leaves every other ID (including ones this build cannot show) alone.
+ */
+export function toggleSavedDua(data:OrganizerData,id:string,now:string):OrganizerData{
+  if(data.ids.includes(id))return {...data,ids:data.ids.filter(x=>x!==id)};
+  if(!isDuaReference(id))return data;
+  return {...data,ids:[...data.ids,id],savedAt:{...data.savedAt,[id]:now}};
+}
+
 /** Du'as for the given IDs, in order. IDs this build does not know are skipped (hidden), not removed. */
 export function resolveDuaIds(ids:readonly string[],library:readonly Dua[]):Dua[]{
   const byId=new Map(library.map(dua=>[dua.id,dua]));

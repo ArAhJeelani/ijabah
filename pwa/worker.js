@@ -2,7 +2,7 @@
 const cachePrefix = "ijabah-static-";
 const legacyCachePrefix = "ijtaba-static-";
 const staticPaths = new Set(PRECACHE);
-const appRoute = /^\/(?:discover(?:\/prophetic|\/when-to-make-dua|\/ummah|\/uplifters|\/azkar|\/profiles(?:\/[^/]+)?)?|login|signup|forgot-password|auth\/callback|account(?:\/password)?|my-duas|journey|calendar|tahajjud|about)?\/?$/;
+const appRoute = /^\/(?:discover(?:\/prophetic|\/when-to-make-dua|\/ummah|\/uplifters|\/azkar|\/profiles(?:\/[^/]+)?)?|login|signup|forgot-password|auth\/callback|account(?:\/password)?|my-duas|journey|today|calendar|tahajjud|about)?\/?$/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -117,7 +117,11 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(navigate(request, url.pathname));
   } else if (!url.search && staticPaths.has(url.pathname)) {
+    // ignoreVary: hosts often send "Vary: Origin", and the main bundle is requested with an
+    // Origin header (it is a crossorigin module script) while the precached copy was not. Without
+    // this the lookup misses and the app shows a blank page offline. The files are content-hashed,
+    // so the cached copy is always the right one.
     event.respondWith(caches.open(CACHE_NAME).then(async (cache) =>
-      (await cache.match(request)) || fetch(request)));
+      (await cache.match(request, { ignoreVary: true })) || fetch(request)));
   }
 });

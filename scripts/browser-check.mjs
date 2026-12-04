@@ -1,0 +1,366 @@
+// Real-browser checks of the production build: screenshots, layout, accessibility and user flows.
+//
+//   npm run build
+//   npm run browser-check
+//
+// It starts `vite preview` itself, drives your installed Chrome through playwright-core, and writes
+// screenshots and a report to test-results/browser/. Supabase is replaced by an in-memory mock
+// (scripts/browser/mockSupabase.mjs), so no real account or data is touched.
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chromium } from "playwright-core";
+import { createMockSupabase } from "./browser/mockSupabase.mjs";
+
+const out = "test-results/browser";
+const port = Number(process.env.PORT ?? 4319);
+const base = `http://127.0.0.1:${port}`;
+const chromePaths = [
+  process.env.CHROME_PATH,
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+].filter(Boolean);
+const executablePath = chromePaths.find(path => existsSync(path));
+if (!executablePath) throw new Error("No Chrome or Edge found. Set CHROME_PATH.");
+if (!existsSync("dist/index.html")) throw new Error("Run npm run build first.");
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+const results = [];
+async function check(name, fn) {
+  const started = Date.now();
+  try {
+    const detail = await fn();
+    results.push({ name, ok: true, detail: detail ?? "", ms: Date.now() - started });
+    console.log(`✔ ${name}${detail ? ` (${detail})` : ""}`);
+  } catch (error) {
+    results.push({ name, ok: false, detail: String(error?.message ?? error).split("\n")[0], ms: Date.now() - started });
+    console.log(`✖ ${name}: ${String(error?.message ?? error).split("\n")[0]}`);
+  }
+}
+const expect = (condition, message) => { if (!condition) throw new Error(message); };
+
+// ---------------------------------------------------------------------------------------
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(port), "--strictPort", "--host", "127.0.0.1"], { stdio: "ignore" });
+const stop = () => { try { server.kill(); } catch { /* already stopped */ } };
+process.on("exit", stop);
+for (let i = 0; ; i++) {
+  try { if ((await fetch(`${base}/today`)).ok) break; } catch { /* not up yet */ }
+  if (i > 120) throw new Error("vite preview did not start");
+  await new Promise(resolve => setTimeout(resolve, 500));
+}
+
+const browser = await chromium.launch({ executablePath, headless: true });
+const desktop = { viewport: { width: 1366, height: 900 }, timezoneId: "America/Toronto", locale: "en-CA" };
+const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, timezoneId: "America/Toronto", locale: "en-CA" };
+
+/** Layout and accessibility problems that can be found automatically on the current page. */
+async function inspect(page) {
+  return page.evaluate(() => {
+    const problems = [];
+    const width = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > width + 1) problems.push(`page scrolls sideways (${document.documentElement.scrollWidth}px > ${width}px)`);
+    for (const element of document.querySelectorAll("main *")) {
+      const box = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      if (box.width && box.right > width + 1 && style.position !== "fixed" && !element.closest("[aria-hidden=true]") && !element.closest(".visually-hidden")) {
+        problems.push(`overflows the screen: <${element.tagName.toLowerCase()} class="${element.className}">`);
+        break;
+      }
+    }
+    document.querySelectorAll("img:not([alt])").forEach(() => problems.push("image without alt"));
+    document.querySelectorAll("button, a[href]").forEach(element => {
+      if (!(element.getAttribute("aria-label") ?? element.textContent ?? "").trim()) problems.push(`${element.tagName.toLowerCase()} without a name`);
+    });
+    document.querySelectorAll("main input, main select, main textarea").forEach(element => {
+      if (!element.closest("label") && !element.getAttribute("aria-label")) problems.push(`${element.tagName.toLowerCase()} without a label`);
+    });
+    for (const button of document.querySelectorAll("main button, main a[href]")) {
+      const box = button.getBoundingClientRect();
+      if (box.width && box.height && (box.height < 24 || box.width < 24)) problems.push(`small touch target: "${button.textContent.trim().slice(0, 30)}" ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    let previous = 0;
+    document.querySelectorAll("h1, h2, h3, h4").forEach(heading => {
+      const level = Number(heading.tagName[1]);
+      if (previous && level > previous + 1) problems.push(`heading jumps h${previous}→h${level}`);
+      previous = level;
+    });
+    if (document.querySelectorAll("h1").length !== 1) problems.push(`${document.querySelectorAll("h1").length} h1 elements`);
+    return problems;
+  });
+}
+
+async function newPage(options, mock) {
+  const context = await browser.newContext({ ...options, serviceWorkers: "block" });
+  if (mock) await mock.attach(context);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  return { context, page, errors };
+}
+
+const featured = page => page.locator(".today-featured h2");
+const todayText = page => page.locator("main").innerText();
+
+// 1. Visual -----------------------------------------------------------------------------
+const mock = createMockSupabase();
+for (const [label, options] of [["desktop", desktop], ["mobile", phone]]) {
+  await check(`Today renders on ${label} without layout or accessibility problems`, async () => {
+    const { context, page, errors } = await newPage(options, mock);
+    await page.goto(`${base}/today`);
+    await featured(page).waitFor();
+    await page.waitForTimeout(800); // entrance animations
+    await page.screenshot({ path: `${out}/today-${label}.png`, fullPage: true });
+    const problems = await inspect(page);
+    await context.close();
+    expect(!errors.length, `console errors: ${errors.join(" | ")}`);
+    expect(!problems.length, problems.join("; "));
+    return `${out}/today-${label}.png`;
+  });
+}
+
+await check("mobile navigation menu opens, reaches Today and closes", async () => {
+  const { context, page } = await newPage(phone, mock);
+  await page.goto(`${base}/discover`);
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.screenshot({ path: `${out}/mobile-menu-open.png` });
+  await page.locator("#main-nav").getByRole("link", { name: "Today" }).click();
+  await featured(page).waitFor();
+  expect(await page.getByRole("button", { name: "Open menu" }).isVisible(), "menu did not close after navigating");
+  await context.close();
+});
+
+await check("keyboard: Tab reaches the main actions with a visible focus ring", async () => {
+  const { context, page } = await newPage(desktop, mock);
+  await page.goto(`${base}/today`);
+  await featured(page).waitFor();
+  const reached = new Set();
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    const info = await page.evaluate(() => {
+      const element = document.activeElement;
+      const style = getComputedStyle(element);
+      if (!["BUTTON", "A"].includes(element.tagName)) return { text: "", outline: true };
+      return { text: element.textContent.trim(), outline: style.outlineStyle !== "none" || style.boxShadow !== "none" };
+    });
+    if (/Read du’a|Add to My Du’as|Schedule a reminder|I made du’a today/.test(info.text)) {
+      expect(info.outline, `no visible focus on "${info.text}"`);
+      reached.add(info.text.replace(/\s+/g, " "));
+    }
+  }
+  await context.close();
+  expect(reached.size >= 4, `only reached: ${[...reached].join(", ")}`);
+  return `${reached.size} actions`;
+});
+
+// 2. Guest flows --------------------------------------------------------------------------
+const guestState = `${out}/guest-state.json`;
+await check("guest: save the featured du’a, schedule it, record a moment, see it in My Journey", async () => {
+  const { context, page } = await newPage(desktop, mock);
+  await page.goto(`${base}/today`);
+  await featured(page).waitFor();
+  const title = await featured(page).innerText();
+  await page.locator(".today-featured").getByRole("button", { name: /Add to My Du’as/ }).click();
+  await page.locator("#saved-dua-count").filter({ hasText: "1" }).waitFor();
+
+  await page.locator(".today-featured").getByRole("button", { name: /Schedule a reminder/ }).click();
+  const dialog = page.getByRole("dialog");
+  const today = await page.locator(".today-date time").getAttribute("datetime");
+  await dialog.locator('input[type="date"]').fill(today);
+  await dialog.locator('input[type="time"]').fill("23:59");
+  await dialog.getByRole("button", { name: /Save schedule/ }).click();
+  await page.locator(".today-reminders li").filter({ hasText: title }).waitFor();
+
+  await page.getByRole("button", { name: /I made du’a today/ }).click();
+  await page.getByText(/Recorded\. May Allah accept it from you\./).waitFor();
+  await page.screenshot({ path: `${out}/guest-after-actions.png`, fullPage: true });
+
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "My Journey" }).click();
+  await page.getByText("You recorded du’a today.").waitFor();
+  await context.storageState({ path: guestState });
+  await context.close();
+  return title;
+});
+
+await check("guest: closing and reopening keeps the saved du’a, reminder, moment and the same featured du’a", async () => {
+  const context = await browser.newContext({ ...desktop, serviceWorkers: "block", storageState: guestState });
+  await mock.attach(context);
+  const page = await context.newPage();
+  await page.goto(`${base}/today`);
+  await featured(page).waitFor();
+  const text = await todayText(page);
+  expect(text.includes("You recorded du’a today."), "moment missing after reopening");
+  expect((await page.locator("#saved-dua-count").innerText()).startsWith("1"), "saved count missing");
+  expect(await page.locator(".today-reminders li").count() === 1, "reminder missing");
+  const saved = await page.locator(".today-featured").getByRole("button", { name: /Saved · remove/ }).count();
+  expect(saved === 1, "today’s featured du’a changed after reopening");
+  await context.close();
+});
+
+await check("guest offline: the installed PWA opens without a network and records a moment", async () => {
+  const context = await browser.newContext({ ...desktop, serviceWorkers: "allow" });
+  await mock.attach(context);
+  const page = await context.newPage();
+  await page.goto(`${base}/today`);
+  await featured(page).waitFor();
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload(); // now controlled by the service worker
+  await featured(page).waitFor();
+  await context.setOffline(true);
+  await page.reload();
+  await featured(page).waitFor({ timeout: 15000 });
+  await page.getByText(/You’re offline/).first().waitFor();
+  await page.getByRole("button", { name: /I made du’a today/ }).click();
+  await page.getByText(/Recorded\./).waitFor();
+  await page.screenshot({ path: `${out}/guest-offline.png`, fullPage: true });
+  await page.goto(`${base}/journey`);
+  await page.getByText("You recorded du’a today.").waitFor();
+  await context.close();
+});
+
+// 3. Signed-in flows (mocked Supabase) -----------------------------------------------------
+const supabaseConfigured = await (async () => {
+  const { context, page } = await newPage(desktop, mock);
+  await page.goto(`${base}/about`);
+  const signIn = await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Sign in" }).count();
+  await context.close();
+  return signIn > 0;
+})();
+
+async function signIn(page, email, password) {
+  await page.goto(`${base}/login`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.locator("form.account-form button[type=submit]").click();
+  await page.waitForURL(url => !url.pathname.startsWith("/login"), { timeout: 15000 });
+}
+
+if (!supabaseConfigured) {
+  results.push({ name: "signed-in flows", ok: false, detail: "skipped: this build has no Supabase configuration (.env.local)" });
+} else {
+  mock.addUser("amina@example.test", "correct horse battery", "Amina");
+  mock.addUser("bilal@example.test", "another long password", "Bilal");
+  let firstRecordedAt = 0;
+  const accountState = `${out}/account-state.json`;
+
+  await check("signed in: saving and recording sync to the (mock) database", async () => {
+    const { context, page, errors } = await newPage(desktop, mock);
+    await signIn(page, "amina@example.test", "correct horse battery");
+    await page.goto(`${base}/today`);
+    await featured(page).waitFor();
+    expect((await page.locator(".today-hero h1").innerText()).includes("Amina"), "greeting does not use the account name");
+    await page.locator(".today-featured").getByRole("button", { name: /Add to My Du’as/ }).click();
+    await page.locator(".today-featured").getByRole("button", { name: /Saved · remove/ }).waitFor();
+    await page.getByRole("button", { name: /I made du’a today/ }).click();
+    firstRecordedAt = Date.now();
+    await page.getByText(/Recorded\./).waitFor();
+    await page.waitForFunction(() => !document.body.innerText.includes("waiting to sync"));
+    await page.waitForTimeout(1500); // the organizer writes after a short delay
+    await page.screenshot({ path: `${out}/signed-in-today.png`, fullPage: true });
+    await context.storageState({ path: accountState });
+    await context.close();
+    const organizer = mock.rows("organizers")[0];
+    expect(organizer?.payload?.ids?.length === 1, "organizer was not saved to the database");
+    expect(mock.rows("journey_moments").length === 1, "moment was not saved to the database");
+    expect(!errors.length, `console errors: ${errors.join(" | ")}`);
+  });
+
+  await check("signed in: a second device sees the same saved du’a and moment", async () => {
+    const { context, page } = await newPage(phone, mock);
+    await signIn(page, "amina@example.test", "correct horse battery");
+    await page.goto(`${base}/today`);
+    await featured(page).waitFor();
+    await page.getByText("You recorded du’a today.").waitFor();
+    expect((await page.locator("#saved-dua-count").innerText()).startsWith("1"), "saved du’a not loaded on the second device");
+    await page.screenshot({ path: `${out}/signed-in-second-device.png`, fullPage: true });
+    await context.close();
+  });
+
+  await check("signed in offline: a moment waits in the outbox and syncs when the connection returns", async () => {
+    const context = await browser.newContext({ ...desktop, serviceWorkers: "block", storageState: accountState });
+    await mock.attach(context);
+    const page = await context.newPage();
+    await page.goto(`${base}/journey`);
+    await page.getByText("You recorded du’a today.").waitFor();
+    // A second tap within 30 seconds counts as a double tap (by design), so wait that out.
+    await page.waitForTimeout(Math.max(0, firstRecordedAt + 31_000 - Date.now()));
+    await context.setOffline(true);
+    mock.offline = true;
+    const before = mock.rows("journey_moments").length;
+    await page.getByRole("button", { name: /I made du’a again/ }).click();
+    try {
+      await page.getByText(/1 change is saved on this device and will sync/).waitFor({ timeout: 10000 });
+    } catch (error) {
+      await page.screenshot({ path: `${out}/FAILED-signed-in-offline.png`, fullPage: true });
+      throw new Error(`${error.message.split("\n")[0]} | page says: ${(await page.locator(".journey-today, .journey-sync, .journey-notice").allInnerTexts()).join(" / ").slice(0, 300)}`);
+    }
+    expect(mock.rows("journey_moments").length === before, "a request got through while offline");
+    await context.setOffline(false);
+    mock.offline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => !document.body.innerText.match(/will sync when you’re back/), null, { timeout: 15000 });
+    await page.waitForTimeout(500);
+    await context.close();
+    expect(mock.rows("journey_moments").length === before + 1, "the queued moment never reached the database");
+  });
+
+  await check("sign out, then another account and guest mode see none of the first account’s data", async () => {
+    const context = await browser.newContext({ ...desktop, serviceWorkers: "block", storageState: accountState });
+    await mock.attach(context);
+    const page = await context.newPage();
+    await page.goto(`${base}/account`);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL(/\/login/);
+    await page.goto(`${base}/today`);
+    await featured(page).waitFor();
+    const guest = await todayText(page);
+    expect(!guest.includes("Amina") && !guest.includes("You recorded du’a today."), "guest view shows the account’s data");
+    await signIn(page, "bilal@example.test", "another long password");
+    await page.goto(`${base}/today`);
+    await featured(page).waitFor();
+    const other = await todayText(page);
+    expect(other.includes("Bilal") && !other.includes("You recorded du’a today."), "second account sees the first account’s journey");
+    expect((await page.locator("#saved-dua-count").innerText()).startsWith("0"), "second account sees the first account’s saved du’as");
+    await context.close();
+  });
+
+  await check("signing back in restores the first account’s data", async () => {
+    const { context, page } = await newPage(desktop, mock);
+    await signIn(page, "amina@example.test", "correct horse battery");
+    await page.goto(`${base}/today`);
+    await page.getByText("You recorded du’a today.").waitFor();
+    await context.close();
+  });
+
+  await check("without the Journey migration, Today explains the problem and everything else still works", async () => {
+    const missing = createMockSupabase({ journeyMigrated: false });
+    missing.addUser("amina@example.test", "correct horse battery", "Amina");
+    const { context, page } = await newPage(desktop, missing);
+    await signIn(page, "amina@example.test", "correct horse battery");
+    await page.goto(`${base}/today`);
+    await featured(page).waitFor();
+    await page.getByText("Your journey couldn’t be loaded.").waitFor();
+    await page.locator(".today-featured").getByRole("button", { name: /Add to My Du’as/ }).click();
+    await page.locator(".today-featured").getByRole("button", { name: /Saved · remove/ }).waitFor();
+    await page.screenshot({ path: `${out}/signed-in-migration-missing.png`, fullPage: true });
+    await context.close();
+  });
+}
+
+// ---------------------------------------------------------------------------------------
+await browser.close();
+stop();
+rmSync(guestState, { force: true });
+rmSync(`${out}/account-state.json`, { force: true });
+const passed = results.filter(result => result.ok).length;
+const report = [
+  `# Browser check, ${new Date().toISOString()}`, "",
+  `Chrome: ${executablePath}`, `Supabase: mocked in memory (no real requests)`, "",
+  `${passed}/${results.length} passed`, "",
+  ...results.map(result => `- ${result.ok ? "PASS" : "FAIL"} ${result.name}${result.detail ? ` (${result.detail})` : ""}`),
+].join("\n");
+writeFileSync(`${out}/report.md`, report + "\n");
+console.log(`\n${passed}/${results.length} passed. Screenshots and report: ${out}/`);
+process.exit(passed === results.length ? 0 : 1);

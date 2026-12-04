@@ -6,7 +6,7 @@ import {emptyData} from './organizerStorage';
 import {duas,type Dua} from '../data/duas';
 import {duaProfileTitle, resolveProfileItems} from '../data/duaProfiles';
 import type {OrganizerData,ScheduledDua,ScheduleTarget} from '../data/organizer';
-import {deleteCollection,deletePersonalDua,editPersonalDua,moveSavedDua,resolveDuaIds,scheduleTargetAvailable,storageKey,upsertSchedule} from './organizerStorage';
+import {deleteCollection,deletePersonalDua,editPersonalDua,moveSavedDua,resolveDuaIds,scheduleTargetAvailable,storageKey,toggleSavedDua,upsertSchedule} from './organizerStorage';
 import {commitOrganizerStorage,readOrganizerStorage,type OrganizerStorageSnapshot} from './organizerBackup';
 
 const accessStorage=()=>window.localStorage;
@@ -148,7 +148,7 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
       const saved=data.ids.includes(id);
       if(!owner)setNotice(saved?'Removed from My Du’as.':'');
       if(!owner)setAddition(saved?null:{origin,key:performance.now()});
-      set(s=>({...s,ids:s.ids.includes(id)?s.ids.filter(x=>x!==id):[...s.ids,id],savedAt:s.ids.includes(id)?s.savedAt:{...s.savedAt,[id]:new Date().toISOString()}}));
+      set(s=>toggleSavedDua(s,id,new Date().toISOString()));
     },
     move:(id:string,delta:number)=>set(s=>({...s,ids:moveSavedDua(s.ids,id,delta,visibleId)})),
     mark:(id:string)=>setRead(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]),reset:()=>setRead([]),

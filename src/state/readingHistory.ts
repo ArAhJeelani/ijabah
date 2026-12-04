@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type ReadingEntry = { id: string; openedAt: number };
 
@@ -86,5 +86,7 @@ export function useReadingHistory(owner?: string, restoring = false) {
   const forgetReading = useCallback((id: string) => updateHistory(entries => entries.filter(entry => entry.id !== id)), [updateHistory]);
   const clearReadingHistory = useCallback(() => updateHistory(() => []), [updateHistory]);
 
-  return { recentlyRead: history.map(entry => entry.id), recordReading, forgetReading, clearReadingHistory };
+  // Memoized so components can depend on it without recalculating on every render.
+  const recentlyRead = useMemo(() => history.map(entry => entry.id), [history]);
+  return { recentlyRead, recordReading, forgetReading, clearReadingHistory };
 }

@@ -67,3 +67,24 @@ test("clicking a notification focuses an open Ijabah tab, or opens one", async (
   await empty.fire("notificationclick", { notification: { close() {}, data: { url: "https://evil.example" } } });
   assert.deepEqual(empty.opened, ["https://ijabah.example/calendar"]);
 });
+
+test("precached files are served offline even when the request carries an Origin header (Vary: Origin)", async () => {
+  const listeners = {};
+  const calls = [];
+  const cache = {
+    // Mimics the Cache API: with Vary: Origin, a request with an Origin header only matches when Vary is ignored.
+    match: async (request, options = {}) => {
+      calls.push(options);
+      return options.ignoreVary || !request.headers?.get?.("Origin") ? new Response("cached") : undefined;
+    },
+  };
+  const self = { location: { origin: "https://ijabah.example" }, addEventListener: (type, listener) => { listeners[type] = listener; } };
+  const source = `const CACHE_NAME = "test"; const PRECACHE = ["/assets/index-abc.js"];\n${await readFile(new URL("../pwa/worker.js", import.meta.url), "utf8")}`;
+  const offlineFetch = async () => { throw new TypeError("Failed to fetch"); };
+  vm.runInNewContext(source, { self, URL, caches: { open: async () => cache }, fetch: offlineFetch, Response, Request });
+  let responded;
+  const request = new Request("https://ijabah.example/assets/index-abc.js", { headers: { Origin: "https://ijabah.example" } });
+  listeners.fetch({ request, respondWith: (promise) => { responded = promise; } });
+  assert.equal(await (await responded).text(), "cached");
+  assert.equal(calls[0].ignoreVary, true);
+});
