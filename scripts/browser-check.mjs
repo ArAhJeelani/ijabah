@@ -174,7 +174,7 @@ await check("guest: save the featured du’a, schedule it, record a moment, see 
   await page.locator(".today-reminders li").filter({ hasText: title }).waitFor();
 
   await page.getByRole("button", { name: /I made du’a today/ }).click();
-  await page.getByText(/Recorded\. May Allah accept it from you\./).waitFor();
+  await page.getByText(/Recorded for today\./).waitFor();
   await page.screenshot({ path: `${out}/guest-after-actions.png`, fullPage: true });
 
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "My Journey" }).click();
@@ -213,7 +213,7 @@ await check("guest offline: the installed PWA opens without a network and record
   await featured(page).waitFor({ timeout: 15000 });
   await page.getByText(/You’re offline/).first().waitFor();
   await page.getByRole("button", { name: /I made du’a today/ }).click();
-  await page.getByText(/Recorded\./).waitFor();
+  await page.getByText(/Recorded for today\./).waitFor();
   await page.screenshot({ path: `${out}/guest-offline.png`, fullPage: true });
   await page.goto(`${base}/journey`);
   await page.getByText("You recorded du’a today.").waitFor();
@@ -255,7 +255,7 @@ if (!supabaseConfigured) {
     await page.locator(".today-featured").getByRole("button", { name: /Saved · remove/ }).waitFor();
     await page.getByRole("button", { name: /I made du’a today/ }).click();
     firstRecordedAt = Date.now();
-    await page.getByText(/Recorded\./).waitFor();
+    await page.getByText(/Recorded for today\./).waitFor();
     await page.waitForFunction(() => !document.body.innerText.includes("waiting to sync"));
     await page.waitForTimeout(1500); // the organizer writes after a short delay
     await page.screenshot({ path: `${out}/signed-in-today.png`, fullPage: true });
