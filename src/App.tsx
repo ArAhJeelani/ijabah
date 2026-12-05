@@ -51,7 +51,6 @@ function Navbar() {
   useEffect(() => {
     setOpen(false);
   }, [location.pathname]);
-  const { session } = useAuth();
   const home = location.pathname === "/";
   return (
     <header className={home ? "navbar desert-nav desert-nav-home" : "navbar desert-nav"}
@@ -88,19 +87,17 @@ function Navbar() {
           }
         }}
       >
-        <NavLink to="/today">Today</NavLink>
-        <NavLink to="/discover">Discover</NavLink>
+        <NavLink to="/discover" className={({ isActive }) => isActive || location.pathname === "/today" ? "active" : undefined}>Discover</NavLink>
         <NavLink to="/my-duas">
           My Du’as <span id="saved-dua-count" className="count">
             {c.items.length}
             {c.addition && <span key={c.addition.key} className="collection-count-gain" aria-hidden="true">+1</span>}
           </span>
         </NavLink>
-        <NavLink to="/journey">My Journey</NavLink>
         <NavLink to="/calendar">Calendar</NavLink>
         <NavLink to="/tahajjud">Tahajjud</NavLink>
         <NavLink to="/about">About</NavLink>
-        {supabase && <NavLink to={session ? "/account" : "/login"}>{session ? "Account" : "Sign in"}</NavLink>}
+        <NavLink to="/account" className={({ isActive }) => isActive || location.pathname === "/journey" ? "active" : undefined}>Account</NavLink>
       </nav>
       {!home && <Link className="nav-quiet" to="/my-duas">
         <BookOpen size={16} /> A moment for you

@@ -121,14 +121,18 @@ for (const [label, options] of [["desktop", desktop], ["mobile", phone]]) {
   });
 }
 
-await check("mobile navigation menu opens, reaches Today and closes", async () => {
+await check("mobile menu closes after navigating to Discover, which links to Today", async () => {
   const { context, page } = await newPage(phone, mock);
-  await page.goto(`${base}/discover`);
+  await page.goto(`${base}/about`);
   await page.getByRole("button", { name: "Open menu" }).click();
   await page.screenshot({ path: `${out}/mobile-menu-open.png` });
-  await page.locator("#main-nav").getByRole("link", { name: "Today" }).click();
-  await featured(page).waitFor();
+  const nav = page.locator("#main-nav");
+  expect(await nav.getByRole("link", { name: "Today", exact: true }).count() === 0, "Today is still in the main menu");
+  expect(await nav.getByRole("link", { name: "My Journey", exact: true }).count() === 0, "My Journey is still in the main menu");
+  await nav.getByRole("link", { name: "Discover", exact: true }).click();
   expect(await page.getByRole("button", { name: "Open menu" }).isVisible(), "menu did not close after navigating");
+  await page.getByRole("navigation", { name: "Du’a library sections" }).getByRole("link", { name: "Today", exact: true }).click();
+  await featured(page).waitFor();
   await context.close();
 });
 
@@ -177,7 +181,8 @@ await check("guest: save the featured du’a, schedule it, record a moment, see 
   await page.getByText(/Recorded for today\./).waitFor();
   await page.screenshot({ path: `${out}/guest-after-actions.png`, fullPage: true });
 
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "My Journey" }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Account" }).click();
+  await page.getByRole("main").getByRole("link", { name: "My Journey" }).click();
   await page.getByText("You recorded du’a today.").waitFor();
   await context.storageState({ path: guestState });
   await context.close();
@@ -223,8 +228,10 @@ await check("guest offline: the installed PWA opens without a network and record
 // 3. Signed-in flows (mocked Supabase) -----------------------------------------------------
 const supabaseConfigured = await (async () => {
   const { context, page } = await newPage(desktop, mock);
-  await page.goto(`${base}/about`);
-  const signIn = await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Sign in" }).count();
+  await page.goto(`${base}/account`);
+  const account = page.getByRole("main");
+  await account.getByRole("link", { name: "My Journey" }).waitFor();
+  const signIn = await account.getByRole("link", { name: "Sign in" }).count();
   await context.close();
   return signIn > 0;
 })();
@@ -275,6 +282,10 @@ if (!supabaseConfigured) {
     await page.getByText("You recorded du’a today.").waitFor();
     expect((await page.locator("#saved-dua-count").innerText()).startsWith("1"), "saved du’a not loaded on the second device");
     await page.screenshot({ path: `${out}/signed-in-second-device.png`, fullPage: true });
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Account" }).click();
+    await page.getByRole("main").getByRole("link", { name: "My Journey" }).click();
+    await page.getByText("You recorded du’a today.").waitFor();
     await context.close();
   });
 

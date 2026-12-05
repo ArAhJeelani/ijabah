@@ -4,6 +4,7 @@ import "./dua-profiles.css";
 import "./discover-sections.css";
 
 const libraryLinks = [
+  ["/today", "Today"],
   ["/discover", "All du’as"],
   ["/discover/prophetic", "Prophetic Du’as"],
   ["/discover/profiles", "Du’a Profiles"],

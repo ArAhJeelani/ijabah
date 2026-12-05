@@ -213,8 +213,15 @@ export function AccountPage() {
     }
   }
 
-  return <AccountLayout title="Your account" text={firstName ? `Assalamu Alaikum, ${firstName}.` : "Assalamu Alaikum. This is your space for du’a."}>
-    {loading ? <p role="status">Checking your session…</p> : !user ? <p><Link to="/login">Sign in</Link> to view your account.</p> : <>
+  return <AccountLayout title="Your account" text={firstName ? `Assalamu Alaikum, ${firstName}.` : undefined}>
+    {loading ? <p role="status">Checking your session…</p> : <>
+      <section className="account-section" aria-labelledby="account-journey">
+        <h2 id="account-journey">Du’a activity</h2>
+        <Link className="account-action account-action-secondary" to="/journey">My Journey</Link>
+      </section>
+      {!user && supabase && <p><Link to="/login">Sign in</Link> to sync your du’as and activity.</p>}
+    </>}
+    {user && <>
       {status && <p className="account-notice" role="status">{status}</p>}
       {error && <p className="account-notice account-notice-error" role="alert">{error}</p>}
       <section className="account-section" aria-labelledby="personal-info">
