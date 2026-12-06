@@ -15,6 +15,12 @@ export function ScheduleDialog({onClose,target,initial,date:initialDate,initialF
   const isProfile = choice?.kind === 'profile';
   const canSchedule = !!(choice && c.targetItems(choice).length);
   const optionalStart = isProfile && frequency !== 'once';
+  const friday = addDays(today, (5 - new Date(today + 'T12:00:00').getDay() + 7) % 7);
+  const presets = [
+    { label: 'Tomorrow · 9 PM', date: addDays(today, 1), time: '21:00', repeat: 'once' },
+    { label: 'Every Friday', date: friday, time: '21:00', repeat: 'weekly' },
+    { label: 'Every night · 10 PM', date: today, time: '22:00', repeat: 'daily' },
+  ] as const;
   const unavailable = isProfile
     ? 'This profile is unavailable for scheduling until it has du’as.'
     : 'This collection is empty. Add a du’a to it before scheduling.';
@@ -44,16 +50,20 @@ export function ScheduleDialog({onClose,target,initial,date:initialDate,initialF
     }
     onClose();
   }
-  return <OrganizerDialog title={isProfile ? 'Schedule a du’a profile' : 'When would you like to revisit this du’a?'} onClose={onClose}><form className="organizer-form" onSubmit={submit}>
+  return <OrganizerDialog title={initial ? 'Edit schedule' : isProfile ? 'Schedule a du’a profile' : 'Schedule a reminder'} onClose={onClose}><form className="organizer-form" onSubmit={submit}>
     {target||initial?<p className="schedule-subject">{choice&&c.targetName(choice)}</p>:<label>Du’a or collection<select required value={choice?`${choice.kind}:${choice.id}`:''} onChange={e=>{const [kind,...id]=e.target.value.split(':');setChoice({kind:kind as 'dua'|'collection',id:id.join(':')})}}><option value="">Choose from My Du’as…</option><optgroup label="Saved du’as">{c.items.map(d=><option value={`dua:${d.id}`} key={d.id}>{d.title}</option>)}</optgroup><optgroup label="Collections">{c.data.collections.map(g=><option value={`collection:${g.id}`} key={g.id}>{g.name}</option>)}</optgroup></select></label>}
-    <div className="schedule-presets" aria-label="Quick schedule choices"><button type="button" onClick={()=>{setDate(addDays(today,1));setTime('21:00');setFrequency('once')}}>Tomorrow · 9 PM</button><button type="button" onClick={()=>{const dow=new Date(today+'T12:00:00').getDay();setDate(addDays(today,(5-dow+7)%7));setFrequency('weekly');setTime('21:00')}}>Every Friday</button><button type="button" onClick={()=>{setDate(today);setFrequency('daily');setTime('22:00')}}>Every night · 10 PM</button></div>
+    <div className="schedule-presets" role="group" aria-label="Quick schedule choices">
+      {presets.map(preset=><button key={preset.repeat} type="button"
+        aria-pressed={preset.date===date && preset.time===time && preset.repeat===frequency}
+        onClick={()=>{setDate(preset.date);setTime(preset.time);setFrequency(preset.repeat)}}>{preset.label}</button>)}
+    </div>
     <div className="organizer-two"><label>{optionalStart ? 'Start date (optional)' : frequency==='once' ? 'Date' : 'First date'}<input required={!optionalStart} type="date" value={date} onInput={e=>setDate(e.currentTarget.value)}/></label><label>Time<input required type="time" value={time} onInput={e=>setTime(e.currentTarget.value)}/></label></div>
     {optionalStart && <p className="small">Leave the start date blank to start today.</p>}
     <label>Repeat<select value={frequency} onChange={e=>setFrequency(e.target.value as Repeat)}>{Object.entries(repeatLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     {frequency==='weekdays'&&<fieldset className="weekday-options"><legend>Choose weekdays</legend>{weekdays.map((name,i)=><label key={name}><input type="checkbox" checked={days.includes(i)} onChange={()=>setDays(s=>s.includes(i)?s.filter(n=>n!==i):[...s,i])}/>{name}</label>)}</fieldset>}
     {frequency==='monthly'&&<p className="small">Repeats on day {new Date(date+'T12:00:00').getDate()||'…'} of the month. Months without that date are skipped.</p>}
     <label>Personal note (optional)<textarea maxLength={1000} rows={3} value={note} onChange={e=>setNote(e.target.value)} placeholder="What would you like to bring to this moment?"/></label>
-    <p className="small">Local clock time · {zone}. Schedules follow your device’s timezone when you travel. These are invitations, not obligations. Notifications are sent only to devices where you’ve turned them on in your calendar.</p>
+    <p className="small">Times follow your device’s timezone ({zone}). Enable notifications in Calendar to receive reminders when Ijabah is closed.</p>
     {initial&&<p className="small">Editing updates this entire repeating schedule.{initial.paused?' This schedule will remain paused.':''}</p>}
     {choice&&!canSchedule&&<p role="status">{unavailable}</p>}
     {error&&<p role="alert">{error}</p>}<button className="button" type="submit" disabled={!canSchedule}>Save schedule ↗</button>

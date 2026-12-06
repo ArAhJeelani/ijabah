@@ -1,8 +1,8 @@
 .account-page {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   min-height: 75svh;
-  background: linear-gradient(135deg, var(--desert-paper), var(--desert-linen));
+  background: var(--desert-paper);
   color: var(--desert-ink);
 }
 .account-landscape {
@@ -152,7 +152,7 @@
 @media (max-width: 720px) {
   .account-page { grid-template-columns: minmax(0, 1fr); }
   .account-landscape {
-    min-height: clamp(150px, 36vw, 230px);
+    min-height: clamp(96px, 28vw, 170px);
     border-inline-end: 0;
     border-bottom: 1px solid var(--desert-line);
   }

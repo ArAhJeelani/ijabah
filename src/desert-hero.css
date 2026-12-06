@@ -182,7 +182,7 @@
   isolation: isolate;
   display: grid;
   align-items: center;
-  min-height: max(650px, 100svh);
+  min-height: clamp(34rem, 77svh, 55rem);
   padding: 100px clamp(28px, 8vw, 140px) 60px;
   overflow: hidden;
   background: var(--desert-night);
@@ -319,6 +319,17 @@
 .desert-hero-cta:hover {
   background: var(--desert-gold);
 }
+.desert-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+}
+.desert-hero-actions .desert-hero-secondary {
+  background: #301c14bf;
+  color: #fff4e4;
+  border: 1px solid #dfb591;
+}
+.desert-hero-actions .desert-hero-secondary:hover { background: #533322; }
 
 .desert-hero-cta:focus-visible,
 .desert-nav a:focus-visible,
@@ -340,7 +351,7 @@
   }
 
   .desert-hero {
-    min-height: max(650px, 100svh);
+    min-height: clamp(34rem, 77svh, 55rem);
     align-items: end;
     padding: 90px 26px 38px;
   }

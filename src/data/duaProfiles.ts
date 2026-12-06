@@ -10,7 +10,7 @@ export interface DuaProfile {
 }
 
 const profileCatalog: DuaProfile[] = [
-  { id: "students", title: "Students", arabic: "الطُّلَّاب", description: "For studying, exams, and the search for useful knowledge.", categories: ["Knowledge", "Guidance"], duaIds: ["knowledge", "hadith-benefit-from-knowledge", "quran-20-25-28", "quran-3-173", "hadith-rizq-knowledge-deeds", "hadith-muslim-2722"] },
+  { id: "students", title: "Students", arabic: "الطُّلَّاب", description: "For studying, exams, and the search for useful knowledge.", categories: ["Knowledge", "Guidance"], duaIds: ["knowledge", "hadith-benefit-from-knowledge", "quran-20-25-28", "quran-3-173", "hadith-rizq-knowledge-deeds", "hadith-muslim-2722", "hadith-bukhari-6369"] },
   { id: "parents", title: "Parents", arabic: "الآبَاءُ وَالأُمَّهَات", description: "For raising children with patience and asking for their protection.", categories: ["Family", "Protection"], duaIds: ["hadith-perfect-words-evil-eye", "hadith-ruqyah-evil-eye-envy"] },
   { id: "career", title: "Career & Job Seekers", arabic: "العَمَلُ وَالرِّزْق", description: "For finding work, seeking provision, and making career decisions.", categories: ["Provision", "Guidance"], duaIds: ["hadith-rizq-knowledge-deeds", "quran-3-173", "quran-20-25-28"] },
   { id: "marriage-family", title: "Marriage & Family", arabic: "الزَّوَاجُ وَالأُسْرَة", description: "For marriage, relationships, and a peaceful home.", categories: ["Family", "Wellbeing"], duaIds: ["hadith-perfect-words-evil-eye", "quran-27-15"] },

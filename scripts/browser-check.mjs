@@ -180,7 +180,9 @@ await check("Today switches suggestions, creates a collection and tracks saved r
     await dialog.getByRole("button", { name: "Mark as read" }).click();
     await dialog.getByRole("button", { name: "Next", exact: true }).click();
     await dialog.getByText(/^Du’a 2 of 2/).waitFor();
-    await page.keyboard.press("ArrowLeft");
+    const readingStage = dialog.locator(".reader-stage");
+    await readingStage.dispatchEvent("pointerdown", { pointerType: "touch", clientX: 60, clientY: 200 });
+    await readingStage.dispatchEvent("pointerup", { pointerType: "touch", clientX: 180, clientY: 205 });
     await dialog.getByText(/^Du’a 1 of 2/).waitFor();
     expect(await dialog.getByRole("button", { name: "Mark as read" }).getAttribute("aria-pressed") === "true", "read mark did not persist between du’as");
     await page.keyboard.press("Escape");
@@ -189,6 +191,13 @@ await check("Today switches suggestions, creates a collection and tracks saved r
     expect(!problems.length, problems.join("; "));
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: `${out}/today-saved-reading-mobile.png`, fullPage: true });
+    await page.goto(`${base}/my-duas`);
+    const search = page.getByRole("searchbox", { name: "Search saved du’as" });
+    await search.fill(original);
+    await page.locator(".saved-list .saved-row").filter({ hasText: original }).waitFor();
+    expect(await page.locator(".saved-list .saved-row").count() === 1, "search did not filter the library");
+    await search.fill("no saved match");
+    await page.getByText("No saved du’as match that search.").waitFor();
   } finally {
     await context.close();
   }
@@ -206,6 +215,10 @@ await check("guest: save the featured du’a, schedule it, record a moment, see 
 
   await page.locator(".today-featured").getByRole("button", { name: /Schedule a reminder/ }).click();
   const dialog = page.getByRole("dialog");
+  const nightly = dialog.getByRole("button", { name: /Every night/ });
+  await nightly.click();
+  expect(await nightly.getAttribute("aria-pressed") === "true", "selected schedule preset is not indicated");
+  await dialog.getByRole("button", { name: /Tomorrow/ }).click();
   const today = await page.locator(".today-date time").getAttribute("datetime");
   await dialog.locator('input[type="date"]').fill(today);
   await dialog.locator('input[type="time"]').fill("23:59");

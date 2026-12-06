@@ -44,11 +44,11 @@ export default function UmmahCorner() {
       <Link className="ummah-corner-back underlined" to="/discover">← Discover</Link>
       <span className="eyebrow">DON’T FORGET THE UMMAH</span>
       <h1>The Ummah Corner</h1>
-      <p>When you turn to Allah with what is on your heart, make room for others. Choose a community, make du’a for them, understand what they are facing, and find a way to help.</p>
+      <p>Choose a community to make du’a, learn what people are facing, and find ways to help.</p>
       <img
         src="/assets/ummah-flags-painting.jpg"
         alt="A painting of the flags of Palestine, Sudan and the Democratic Republic of the Congo in moonlit dunes beside a prayer rug."
-        width={1672} height={941} loading="lazy" decoding="async"
+        width={1672} height={941} decoding="async"
       />
     </header>
 

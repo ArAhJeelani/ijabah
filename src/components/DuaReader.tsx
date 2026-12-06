@@ -9,6 +9,7 @@ export function DuaReader({ items, onClose }: { items: Dua[]; onClose: () => voi
   const [index, setIndex] = useState(0);
   const [transliteration, setTransliteration] = useState(false);
   const body = useRef<HTMLDivElement>(null);
+  const gesture = useRef<{ x: number; y: number } | null>(null);
   const { read, mark, recordReading } = useCollection();
   const position = Math.min(index, items.length - 1);
   const dua = items[position];
@@ -34,7 +35,21 @@ export function DuaReader({ items, onClose }: { items: Dua[]; onClose: () => voi
       if (event.key === "ArrowLeft") { event.preventDefault(); goBack(); }
     }}>
       <div className="reader-body" ref={body}>
-        <div className="reader-stage" key={dua.id}>
+        <div className="reader-stage" key={dua.id}
+          onPointerDown={event => {
+            if (event.pointerType === "touch") gesture.current = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerCancel={() => { gesture.current = null; }}
+          onPointerUp={event => {
+            const start = gesture.current;
+            gesture.current = null;
+            if (!start || event.pointerType !== "touch") return;
+            const dx = event.clientX - start.x;
+            const dy = event.clientY - start.y;
+            if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+            if (dx < 0) goForward();
+            else goBack();
+          }}>
           <p className="reader-position" role="status">
             Du’a {position + 1} of {items.length} <span aria-hidden="true">·</span> {dua.category}
             <span className="reader-announcement"> · {dua.title}</span>

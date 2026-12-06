@@ -255,3 +255,38 @@
       url("/assets/desert-dua-hero-textured.jpg");
   }
 }
+
+.desert-pages .personal-library > .section-heading {
+  margin-bottom: 1rem;
+  padding: clamp(1.15rem, 4vw, 2.5rem);
+}
+.personal-library .library-search {
+  display: grid;
+  flex: 1 1 13rem;
+  gap: .35rem;
+  max-width: 27rem;
+  font-weight: 650;
+}
+.personal-library .library-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: .55rem .75rem;
+  border: 1px solid #a78164;
+  border-radius: .45rem;
+  background: #fffcf6;
+}
+.personal-library .collection-toolbar { gap: .85rem; }
+.personal-library .collection-toolbar > div { flex-wrap: wrap; }
+
+.desert-pages .daily-page > .section-heading {
+  margin-bottom: 1rem;
+  padding: clamp(1.15rem, 3.75vw, 2.6rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-view { animation: app-view-in .24s ease-out; }
+  @keyframes app-view-in { from { opacity: .72; } to { opacity: 1; } }
+  :is(.today-control, .reader-control, .desert-hero-cta, .journey-day, .account-action) {
+    transition: background-color .18s, color .18s, border-color .18s, transform .16s;
+  }
+  :is(.today-control, .reader-control, .desert-hero-cta, .journey-day, .account-action):active:not(:disabled) { transform: scale(.97); }
+}

@@ -666,7 +666,7 @@ export default function App() {
         <div
           id="content"
           tabIndex={-1}
-          className={location.pathname === "/" ? undefined : "desert-pages"}
+          className={location.pathname === "/" ? "app-view" : "app-view desert-pages"}
           key={location.pathname}
         >
           <Suspense fallback={<main className="section page" role="status">Opening page…</main>}>

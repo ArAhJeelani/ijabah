@@ -47,8 +47,7 @@ function Journey({ owner, firstName }: { owner?: string; firstName: string }) {
         <span className="journey-arabic" lang="ar" dir="rtl">رحلتي</span>
         <h1>My Journey</h1>
         <p className="journey-greeting">
-          {firstName ? `As-salamu alaykum, ${firstName}.` : "As-salamu alaykum."} A quiet place to notice your
-          returning to Allah, one du’a at a time.
+          {firstName ? `As-salamu alaykum, ${firstName}.` : "As-salamu alaykum."} Your du’a activity and reflections are private.
         </p>
       </header>
 
@@ -68,7 +67,6 @@ function Journey({ owner, firstName }: { owner?: string; firstName: string }) {
           </div>
         ) : summary.today.length === 0 ? (
           <div className="journey-today-body">
-            <p>Did you turn to Allah in du’a today? Record it if you’d like. Only you will see this.</p>
             <button type="button" className="journey-made-dua" onClick={() => record()} disabled={j.status === "loading"}>
               <HandHeart size={22} aria-hidden="true" /> I made du’a today
             </button>
@@ -86,22 +84,15 @@ function Journey({ owner, firstName }: { owner?: string; firstName: string }) {
         )}
       </section>
 
-      {isNew ? (
-        <section className="journey-empty">
-          <p className="journey-empty-ayah">“And your Lord says: Call upon Me; I will respond to you.”</p>
-          <a href="https://quran.com/40/60" target="_blank" rel="noreferrer">Ghafir 40:60 ↗</a>
-          <p>Your journal is empty, and that’s a perfectly good place to begin. There’s nothing to keep up with here: just a
-            gentle record, if you want one, of the moments you raised your hands.</p>
-          <Link className="underlined" to="/discover">Find a du’a to begin with</Link>
-        </section>
-      ) : (
-        <Stats summary={summary} hideStreaks={prefs.hideStreaks} />
-      )}
-
-      <div className="journey-columns">
-        <MonthCalendar summary={summary} today={today} selected={selected} onSelect={setSelected} />
-        <DayDetail j={j} day={selected} today={today} moments={summary.byDay.get(selected) ?? []} tracking={prefs.trackingEnabled} />
-      </div>
+      <section className="journey-overview" aria-labelledby="journey-overview-title">
+        <h2 id="journey-overview-title">Activity</h2>
+        <div className="journey-columns">
+          <MonthCalendar summary={summary} today={today} selected={selected} onSelect={setSelected} />
+          <Stats summary={summary} hideStreaks={prefs.hideStreaks} />
+        </div>
+      </section>
+      <DayDetail j={j} day={selected} today={today} moments={summary.byDay.get(selected) ?? []} tracking={prefs.trackingEnabled} />
+      {isNew && <p className="journey-empty"><Link className="underlined" to="/today">Read today’s du’a</Link></p>}
 
       {summary.recent.length > 0 && (
         <section className="journey-panel" aria-labelledby="journey-recent">
@@ -148,10 +139,6 @@ function Stats({ summary, hideStreaks }: { summary: JourneySummary; hideStreaks:
           <small>{hint}</small>
         </div>
       ))}
-      <p className="journey-honesty">
-        These numbers only reflect what you chose to record on this page. They are not a measure of reward or of
-        whether a du’a is accepted; that is known only to Allah. A missed day erases nothing.
-      </p>
     </section>
   );
 }

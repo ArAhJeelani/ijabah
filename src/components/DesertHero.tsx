@@ -1,5 +1,5 @@
 import type { PointerEvent } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, BookOpen } from "lucide-react";
 import { Link } from "react-router-dom";
 
 function moveAtmosphere(event: PointerEvent<HTMLElement>) {
@@ -48,9 +48,10 @@ export function DesertHero() {
       </div>
       <div className="desert-hero-copy">
         <h1 id="desert-hero-title"><span>One Dua</span>{" "}<em>Away</em></h1>
-        <Link className="desert-hero-cta" to="/discover">
-          Explore Du’as <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
+        <div className="desert-hero-actions">
+          <Link className="desert-hero-cta" to="/today"><BookOpen size={18} aria-hidden="true" /> Today’s du’a</Link>
+          <Link className="desert-hero-cta desert-hero-secondary" to="/discover">Explore du’as <ArrowUpRight size={16} aria-hidden="true" /></Link>
+        </div>
       </div>
     </section>
   );
