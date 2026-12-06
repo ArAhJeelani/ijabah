@@ -22,7 +22,7 @@
 .desert-pages :is(.page > .section-heading, .tahajjud-hero) {
   background:
     linear-gradient(100deg, #302016f5 12%, #44261bcf 55%, #492d2045),
-    var(--desert-night) url("/assets/desert-dua-hero-textured.jpg") 70% 40% / cover no-repeat;
+    var(--desert-night) var(--page-art, url("/assets/desert-dua-hero-textured.jpg")) 70% 40% / cover no-repeat;
   color: var(--desert-light);
 }
 
@@ -252,7 +252,7 @@
   .desert-pages :is(.page > .section-heading, .tahajjud-hero) {
     background-image:
       linear-gradient(100deg, #302016f5, #44261bb3),
-      url("/assets/desert-dua-hero-textured.jpg");
+      var(--page-art, url("/assets/desert-dua-hero-textured.jpg"));
   }
 }
 

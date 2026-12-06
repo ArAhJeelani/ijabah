@@ -20,6 +20,24 @@ const longDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "lo
 const formatDay = (day: string) => longDate.format(new Date(`${day}T12:00:00`));
 const storage = () => { try { return window.localStorage; } catch { return null; } };
 
+function CommunityFlag({ id }: { id: CommunityId }) {
+  if (id === "congo") {
+    return <svg className="ummah-community-flag" viewBox="0 0 800 600" aria-hidden="true" focusable="false">
+      <path fill="#007fff" d="M0 0h800v600H0z" />
+      <path fill="#f7d618" d="M0 525 700 0h100v75L100 600H0z" />
+      <path fill="#ce1021" d="M0 550 733.33 0H800v50L66.67 600H0z" />
+      <path fill="#f7d618" d="m160 44 24 74h78l-63 46 24 74-63-46-63 46 24-74-63-46h78z" />
+    </svg>;
+  }
+  const palestine = id === "palestine";
+  return <svg className="ummah-community-flag" viewBox="0 0 6 3" aria-hidden="true" focusable="false">
+    <path fill={palestine ? "#000" : "#d21034"} d="M0 0h6v1H0z" />
+    <path fill="#fff" d="M0 1h6v1H0z" />
+    <path fill={palestine ? "#009639" : "#000"} d="M0 2h6v1H0z" />
+    <path fill={palestine ? "#ee002a" : "#007229"} d={palestine ? "M0 0v3l1.5-1.5z" : "M0 0v3l2-1.5z"} />
+  </svg>;
+}
+
 export default function UmmahCorner() {
   const [params, setParams] = useSearchParams();
   const community = findCommunity(params.get("community"));
@@ -46,8 +64,8 @@ export default function UmmahCorner() {
       <h1>The Ummah Corner</h1>
       <p>Choose a community to make du’a, learn what people are facing, and find ways to help.</p>
       <img
-        src="/assets/ummah-flags-painting.jpg"
-        alt="A painting of the flags of Palestine, Sudan and the Democratic Republic of the Congo in moonlit dunes beside a prayer rug."
+        src="/assets/desert-dua-hero-prayer-mat-1672.jpg"
+        alt=""
         width={1672} height={941} decoding="async"
       />
     </header>
@@ -65,7 +83,7 @@ export default function UmmahCorner() {
           tabIndex={item.id === community.id ? 0 : -1}
           onClick={() => choose(item.id)}
           onKeyDown={onTabKey}
-        >{item.name}</button>
+        ><CommunityFlag id={item.id} /><span>{item.name}</span></button>
       ))}
     </div>
 

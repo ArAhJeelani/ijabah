@@ -7,6 +7,8 @@ const artwork = [
   "assets/desert-dua-hero-prayer-mat-1000.jpg",
   "assets/desert-dua-hero-prayer-mat-1672.jpg",
   "assets/desert-dua-hero-textured.jpg",
+  "assets/discover-painted-library.jpg",
+  "assets/discover-painted-uplifters.jpg",
   "assets/dua-moments-dawn.jpg",
   "assets/dua-moments-rain.jpg",
   "assets/dua-moments-sunset.jpg",
@@ -16,7 +18,6 @@ const artwork = [
   "assets/night.webp",
   "assets/painted-canvas-v1.webp",
   "assets/sujood.webp",
-  "assets/ummah-flags-painting.jpg",
   "assets/uplifters-allahs-plan.jpg",
   "assets/uplifters-featured.jpg",
 ];

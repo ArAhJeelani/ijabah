@@ -1,6 +1,8 @@
+.discover-page { --page-art: url("/assets/discover-painted-library.jpg"); }
+
 .discover-nav {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.25rem;
   margin: 1.5rem 0;
   padding: 0.25rem;
@@ -42,27 +44,49 @@
 }
 
 .discover-reflection-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--desert-line);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .8rem;
+  min-height: clamp(8.75rem, 18vw, 13rem);
+  padding: clamp(.85rem, 2.5vw, 1.4rem);
+  border: 1px solid #b58a69;
   border-radius: 0.7rem;
-  background: linear-gradient(145deg, var(--desert-paper), var(--desert-linen));
-  color: var(--desert-ink);
+  background: var(--desert-night);
+  color: #fff4e6;
 }
 
-.discover-reflection-card:hover { border-color: var(--desert-copper); }
-.discover-reflection-card svg { color: var(--desert-accent); }
-.discover-reflection-card strong { display: block; line-height: 1.3; }
+.discover-uplifters { --reflection-art: url("/assets/discover-painted-uplifters.jpg"); }
+.discover-ummah { --reflection-art: url("/assets/desert-dua-hero-prayer-mat-1000.jpg"); }
+.discover-reflection-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, #23140ef5, #23140e24 85%), var(--reflection-art) center 43% / cover no-repeat;
+}
+.discover-reflection-card:hover { border-color: #d7aa80; }
+.discover-reflection-card:focus-visible { outline: 2px solid var(--desert-accent); outline-offset: 3px; }
+.discover-reflection-card svg { color: #f5cca2; }
+.discover-reflection-card strong {
+  display: block;
+  font: 600 clamp(1.45rem, 3vw, 2rem)/1.06 var(--font-display);
+}
 
 .discover-reflection-card small {
   display: block;
   margin-top: 0.2rem;
-  color: var(--desert-muted);
+  color: #f3ddc5;
   font-size: 0.8rem;
   line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .discover-reflection-card::before { transition: transform .35s ease-out; }
+  .discover-reflection-card:hover::before { transform: scale(1.045); }
 }
 
 .desert-pages .discover-library-controls {

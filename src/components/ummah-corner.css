@@ -89,6 +89,11 @@
 }
 
 .ummah-corner-tabs [role="tab"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding-inline: .25rem;
   min-height: 46px;
   border: 0;
   border-radius: 999px;
@@ -97,6 +102,17 @@
   font: 600 0.95rem var(--font-body);
   cursor: pointer;
   transition: background 160ms ease, color 160ms ease;
+}
+.ummah-community-flag {
+  flex: none;
+  width: auto;
+  height: .8rem;
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px #8e7565;
+}
+@media (max-width: 420px) {
+  .ummah-corner-tabs { border-radius: 1rem; }
+  .ummah-corner-tabs [role="tab"] { flex-direction: column; gap: .2rem; border-radius: .7rem; }
 }
 
 .ummah-corner-tabs [role="tab"][aria-selected="true"] {
