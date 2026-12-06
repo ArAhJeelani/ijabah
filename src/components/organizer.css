@@ -157,25 +157,6 @@
   accent-color: var(--desert-copper);
 }
 
-.organizer-reading h3 {
-  font-family: 'Cormorant Garamond',serif;
-  font-size: 36px;
-  margin-top: 20px;
-}
-
-.organizer-reading .arabic {
-  line-height: 2.1;
-}
-
-.organizer-reading .translation {
-  font-size: 27px;
-}
-
-.organizer-reading .transliteration {
-  font-size: 15px;
-  line-height: 1.8;
-}
-
 .dua-organizer-actions {
   display: flex;
   flex-wrap: wrap;

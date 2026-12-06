@@ -149,7 +149,7 @@ await check("keyboard: Tab reaches the main actions with a visible focus ring", 
       if (!["BUTTON", "A"].includes(element.tagName)) return { text: "", outline: true };
       return { text: element.textContent.trim(), outline: style.outlineStyle !== "none" || style.boxShadow !== "none" };
     });
-    if (/Read du’a|Add to My Du’as|Schedule a reminder|I made du’a today/.test(info.text)) {
+    if (/Read du’a|Save du’a|^Schedule$|I made du’a today/.test(info.text)) {
       expect(info.outline, `no visible focus on "${info.text}"`);
       reached.add(info.text.replace(/\s+/g, " "));
     }
@@ -159,6 +159,41 @@ await check("keyboard: Tab reaches the main actions with a visible focus ring", 
   return `${reached.size} actions`;
 });
 
+await check("Today switches suggestions, creates a collection and tracks saved reading", async () => {
+  const { context, page } = await newPage({ ...phone, reducedMotion: "reduce" }, mock);
+  try {
+    await page.goto(`${base}/today`);
+    await featured(page).waitFor();
+    const original = await featured(page).innerText();
+    await page.locator(".today-featured").getByRole("button", { name: /Save du’a/ }).click();
+    await page.getByRole("button", { name: "Show another" }).click();
+    await page.getByText(/^2 of \d+$/).waitFor();
+    expect(await featured(page).innerText() !== original, "the suggestion did not change");
+    await page.locator(".today-featured").getByRole("button", { name: "Collections" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("New collection name").fill("Evening reading");
+    await dialog.getByRole("button", { name: "Create & add du’a" }).click();
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("link", { name: /Evening reading/ }).waitFor();
+    await page.getByRole("button", { name: "Read saved du’as" }).click();
+    await dialog.getByText(/^Du’a 1 of 2/).waitFor();
+    await dialog.getByRole("button", { name: "Mark as read" }).click();
+    await dialog.getByRole("button", { name: "Next", exact: true }).click();
+    await dialog.getByText(/^Du’a 2 of 2/).waitFor();
+    await page.keyboard.press("ArrowLeft");
+    await dialog.getByText(/^Du’a 1 of 2/).waitFor();
+    expect(await dialog.getByRole("button", { name: "Mark as read" }).getAttribute("aria-pressed") === "true", "read mark did not persist between du’as");
+    await page.keyboard.press("Escape");
+    await page.getByText("1 of 2 marked as read").waitFor();
+    const problems = await inspect(page);
+    expect(!problems.length, problems.join("; "));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: `${out}/today-saved-reading-mobile.png`, fullPage: true });
+  } finally {
+    await context.close();
+  }
+});
+
 // 2. Guest flows --------------------------------------------------------------------------
 const guestState = `${out}/guest-state.json`;
 await check("guest: save the featured du’a, schedule it, record a moment, see it in My Journey", async () => {
@@ -166,7 +201,7 @@ await check("guest: save the featured du’a, schedule it, record a moment, see 
   await page.goto(`${base}/today`);
   await featured(page).waitFor();
   const title = await featured(page).innerText();
-  await page.locator(".today-featured").getByRole("button", { name: /Add to My Du’as/ }).click();
+  await page.locator(".today-featured").getByRole("button", { name: /Save du’a/ }).click();
   await page.locator("#saved-dua-count").filter({ hasText: "1" }).waitFor();
 
   await page.locator(".today-featured").getByRole("button", { name: /Schedule a reminder/ }).click();
@@ -258,7 +293,7 @@ if (!supabaseConfigured) {
     await page.goto(`${base}/today`);
     await featured(page).waitFor();
     expect((await page.locator(".today-hero h1").innerText()).includes("Amina"), "greeting does not use the account name");
-    await page.locator(".today-featured").getByRole("button", { name: /Add to My Du’as/ }).click();
+    await page.locator(".today-featured").getByRole("button", { name: /Save du’a/ }).click();
     await page.locator(".today-featured").getByRole("button", { name: /Saved · remove/ }).waitFor();
     await page.getByRole("button", { name: /I made du’a today/ }).click();
     firstRecordedAt = Date.now();
@@ -353,7 +388,7 @@ if (!supabaseConfigured) {
     await page.goto(`${base}/today`);
     await featured(page).waitFor();
     await page.getByText("Your journey couldn’t be loaded.").waitFor();
-    await page.locator(".today-featured").getByRole("button", { name: /Add to My Du’as/ }).click();
+    await page.locator(".today-featured").getByRole("button", { name: /Save du’a/ }).click();
     await page.locator(".today-featured").getByRole("button", { name: /Saved · remove/ }).waitFor();
     await page.screenshot({ path: `${out}/signed-in-migration-missing.png`, fullPage: true });
     await context.close();

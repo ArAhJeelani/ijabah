@@ -8,7 +8,24 @@ import {nextOccurrence} from '../utils/schedules';
 import {ScheduleDialog} from './ScheduleDialog';
 import {DuaReader} from './DuaReader';
 import {CollectionMembershipDialog} from './CollectionMembershipDialog';
-export function SaveDuaButton({id}:{id:string}){const c=useCollection(),saved=c.data.ids.includes(id),reduced=useReducedMotion();return <motion.button type="button" className={'save '+(saved?'saved':'')} aria-pressed={saved} whileTap={reduced?undefined:{scale:.96}} onClick={event=>c.toggle(id,event.currentTarget.getBoundingClientRect())}>{saved?<Check size={16}/>:<Plus size={16}/>} {saved?'Saved · remove':'Add to My Du’as'}</motion.button>}
+export function SaveDuaButton({ id, className, compact = false }: { id: string; className?: string; compact?: boolean }) {
+  const collection = useCollection();
+  const saved = collection.data.ids.includes(id);
+  const reduced = useReducedMotion();
+  const label = saved ? "Saved · remove" : compact ? "Save du’a" : "Add to My Du’as";
+  return (
+    <motion.button
+      type="button"
+      className={className ?? (saved ? "save saved" : "save")}
+      aria-label={compact && saved ? label : undefined}
+      aria-pressed={saved}
+      whileTap={reduced ? undefined : { scale: .96 }}
+      onClick={event => collection.toggle(id, event.currentTarget.getBoundingClientRect())}>
+      {saved ? <Check size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+      {compact && saved ? "Saved" : label}
+    </motion.button>
+  );
+}
 export function DuaCard({dua,transliteration=false,day,dailyView=false,headingLevel=3,onEditPersonal,onDeletePersonal}:{dua:Dua;transliteration?:boolean;day?:string;dailyView?:boolean;headingLevel?:3|4;onEditPersonal?:()=>void;onDeletePersonal?:()=>void}){
   const c=useCollection(),reduced=useReducedMotion(),[modal,setModal]=useState<'schedule'|'read'|'collections'|null>(null);
   const Title = headingLevel === 4 ? 'h4' : 'h3';

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  ArrowUpRight, BookOpen, CalendarDays, Plus, RefreshCw,
+  ArrowRight, ArrowUpRight, BookOpen, CalendarDays, FolderPlus, Plus,
 } from "lucide-react";
 import { useAuth } from "../state/Auth";
 import { useCollection } from "../state/Collection";
@@ -14,9 +14,9 @@ import { featuredToday, localClock, scheduleSignals, type Interest, type Recomme
 import { parseTodayPrefs, storeTodayPrefs, todayPrefsKey, withFeatured, type TodayPrefs } from "../state/todayPrefs";
 import { duas, type Dua } from "../data/duas";
 import { duaProfiles } from "../data/duaProfiles";
-import { ummahDua } from "../data/ummahDua";
 import { occursOn } from "../utils/schedules";
 import { SaveDuaButton } from "./DuaCard";
+import { CollectionMembershipDialog } from "./CollectionMembershipDialog";
 import { ScheduleDialog } from "./ScheduleDialog";
 import { DuaReader } from "./DuaReader";
 import "./today.css";
@@ -155,23 +155,22 @@ function Today({ owner, firstName }: { owner?: string; firstName: string }) {
 
       {!online && <p className="today-note" role="status">You’re offline. Changes are saved on this device.</p>}
 
-      <FeaturedDua
-        item={shown}
-        index={Math.min(choice, Math.max(ranking.length - 1, 0))}
-        count={ranking.length}
-        loading={!settled}
-        personalized={personalized}
-        onNext={() => setChoice(value => (value + 1) % Math.max(ranking.length, 1))}
-      />
-      <section className="today-section" aria-labelledby="today-activity-title">
-        <h2 id="today-activity-title">Today’s activity</h2>
-        <div className="today-columns">
+      <div className="today-layout">
+        <FeaturedDua
+          item={shown}
+          index={Math.min(choice, Math.max(ranking.length - 1, 0))}
+          count={ranking.length}
+          loading={!settled}
+          personalized={personalized}
+          onNext={() => setChoice(value => (value + 1) % Math.max(ranking.length, 1))}
+        />
+        <aside className="today-sidebar" aria-labelledby="today-activity-title">
+          <h2 id="today-activity-title">Today’s activity</h2>
           <TodayReminders today={today} time={time} featured={shown?.dua} />
           <TodayJourney j={j} summary={summary} today={today} />
-        </div>
-      </section>
-
-      <TodaySaved />
+          <TodaySaved />
+        </aside>
+      </div>
       <TodayPaths minute={minuteOfDay} followed={c.data.followedProfiles} />
 
       <details className="today-how">
@@ -183,7 +182,7 @@ function Today({ owner, firstName }: { owner?: string; firstName: string }) {
             onChange={event => updatePrefs(value => ({ ...value, useReadingHistory: event.target.checked }))} />
           Use my recent reading on this device
         </label>
-        <button type="button" className="underlined" disabled={!prefs.featured.length}
+        <button type="button" className="today-link" disabled={!prefs.featured.length}
           onClick={() => updatePrefs(value => ({ ...value, featured: value.featured.filter(entry => entry.day === today) }))}>
           Clear past featured du’as
         </button>
@@ -206,7 +205,7 @@ function TodaySkeleton() {
 function FeaturedDua({ item, index, count, loading, personalized, onNext }: {
   item?: Recommendation; index: number; count: number; loading: boolean; personalized: boolean; onNext: () => void;
 }) {
-  const [modal, setModal] = useState<"read" | "schedule" | null>(null);
+  const [modal, setModal] = useState<"read" | "schedule" | "collections" | null>(null);
   if (!item) {
     return <section className="today-featured" aria-labelledby="today-featured-title" aria-busy={loading}>
       <span className="today-marker">Today’s du’a</span>
@@ -217,7 +216,7 @@ function FeaturedDua({ item, index, count, loading, personalized, onNext }: {
       </> : <>
         <h2 id="today-featured-title">A du’a in your own words</h2>
         <p className="today-translation">No sourced du’as are available right now.</p>
-        <Link className="underlined" to="/discover">Open the library <ArrowUpRight size={14} aria-hidden="true" /></Link>
+        <Link className="today-link" to="/discover">Open the library <ArrowUpRight size={14} aria-hidden="true" /></Link>
       </>}
     </section>;
   }
@@ -226,29 +225,33 @@ function FeaturedDua({ item, index, count, loading, personalized, onNext }: {
     <section className="today-featured" aria-labelledby="today-featured-title">
       <div className="today-featured-top">
         <span className="today-marker">Today’s du’a</span>
-        {count > 1 && <button type="button" className="today-another" onClick={onNext}>
-          <RefreshCw size={15} aria-hidden="true" /> Show another
-        </button>}
+        {count > 1 && <div className="today-picker">
+          <span className="today-position">{index + 1} of {count}</span>
+          <button type="button" className="today-control" onClick={onNext}>
+            Show another <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </div>}
       </div>
       <p className="visually-hidden" role="status">{count > 1 ? `Suggestion ${index + 1} of ${count}: ${dua.title}` : ""}</p>
-      <div className="today-spread">
+      <div className="today-stage">
         <div className="today-featured-heading">
           <p className="today-category">{dua.categories?.[0] ?? dua.category}</p>
           <h2 id="today-featured-title">{dua.title}</h2>
         </div>
-        {dua.arabic && <p className="arabic today-arabic" lang="ar" dir="rtl">{dua.arabic}</p>}
-        <div className="today-reading">
-          <p className="today-translation">{dua.translation}</p>
-          <a className="today-source" href={dua.url} target="_blank" rel="noreferrer">
-            <span>{dua.reference} <ArrowUpRight size={13} aria-hidden="true" /></span>
-            <span className="visually-hidden"> (opens the source in a new tab)</span>
-          </a>
+        <div className="today-actions">
+          <button type="button" className="today-control today-control-primary" onClick={() => setModal("read")}><BookOpen size={17} aria-hidden="true" /> Read du’a</button>
+          <SaveDuaButton id={dua.id} className="today-control" compact />
+          <button type="button" className="today-control" aria-label="Schedule a reminder" onClick={() => setModal("schedule")}><CalendarDays size={17} aria-hidden="true" /> Schedule</button>
+          <button type="button" className="today-control" onClick={() => setModal("collections")}><FolderPlus size={17} aria-hidden="true" /> Collections</button>
         </div>
+        {dua.arabic && <p key={dua.id} className="today-arabic" lang="ar" dir="rtl">{dua.arabic}</p>}
       </div>
-      <div className="today-actions">
-        <button type="button" className="today-control today-control-primary" onClick={() => setModal("read")}><BookOpen size={16} aria-hidden="true" /> Read du’a</button>
-        <SaveDuaButton id={dua.id} />
-        <button type="button" className="today-control" onClick={() => setModal("schedule")}><CalendarDays size={16} aria-hidden="true" /> Schedule a reminder</button>
+      <div className="today-reading">
+        <p className="today-translation">{dua.translation}</p>
+        <a className="today-source" href={dua.url} target="_blank" rel="noreferrer">
+          <span>{dua.reference} <ArrowUpRight size={13} aria-hidden="true" /></span>
+          <span className="visually-hidden"> (opens the source in a new tab)</span>
+        </a>
       </div>
       <details className="today-why">
         <summary>Why this du’a?</summary>
@@ -259,6 +262,7 @@ function FeaturedDua({ item, index, count, loading, personalized, onNext }: {
       </details>
       {modal === "read" && <DuaReader items={[dua]} onClose={() => setModal(null)} />}
       {modal === "schedule" && <ScheduleDialog target={{ kind: "dua", id: dua.id }} onClose={() => setModal(null)} />}
+      {modal === "collections" && <CollectionMembershipDialog dua={dua} onClose={() => setModal(null)} />}
     </section>
   );
 }
@@ -272,9 +276,9 @@ function TodayJourney({ j, summary, today }: { j: ReturnType<typeof useJourney>;
   if (j.status === "loading") {
     body = <div className="today-skeleton" aria-hidden="true"><span /><span /></div>;
   } else if (j.status === "error") {
-    body = <p className="small" role="alert">Your journey couldn’t be loaded. <button type="button" className="underlined" onClick={j.reload}>Try again</button></p>;
+    body = <p className="small" role="alert">Your journey couldn’t be loaded. <button type="button" className="today-link" onClick={j.reload}>Try again</button></p>;
   } else if (!prefs.trackingEnabled) {
-    body = <p className="small">Recording is paused. You can resume it in <Link className="underlined" to="/journey">My Journey</Link>.</p>;
+    body = <p className="small">Recording is paused. You can resume it in <Link className="today-link" to="/journey">My Journey</Link>.</p>;
   } else {
     body = <>
       {summary.today.length === 0
@@ -283,7 +287,7 @@ function TodayJourney({ j, summary, today }: { j: ReturnType<typeof useJourney>;
         </button>
         : <p className="today-recorded" aria-live="polite">
           {justRecorded ? "Recorded for today." : "You recorded du’a today."}{" "}
-          <button type="button" className="underlined" onClick={() => j.record()}><Plus size={14} aria-hidden="true" /> Again</button>
+          <button type="button" className="today-link" onClick={() => j.record()}><Plus size={14} aria-hidden="true" /> Again</button>
         </p>}
       <dl className="today-stats">
         {!prefs.hideStreaks && <div><dt>Current streak</dt><dd>{summary.current} {summary.current === 1 ? "day" : "days"}</dd></div>}
@@ -298,7 +302,7 @@ function TodayJourney({ j, summary, today }: { j: ReturnType<typeof useJourney>;
       <h3 id="today-journey-title">My Journey</h3>
       {body}
       {j.notice && <p className="small" role="status">{j.notice}</p>}
-      <Link className="underlined" to="/journey">Open My Journey <ArrowUpRight size={14} aria-hidden="true" /></Link>
+      <Link className="today-link" to="/journey">Open My Journey <ArrowUpRight size={14} aria-hidden="true" /></Link>
     </section>
   );
 }
@@ -317,27 +321,28 @@ function TodayReminders({ today, time, featured }: { today: string; time: string
     .filter(entry => entry.items.length > 0)
     .sort((a, b) => a.schedule.time.localeCompare(b.schedule.time));
   const permission = notificationPermission();
+  const next = list.find(({ schedule }) => schedule.time >= time)?.schedule.id;
   return (
     <section className="today-subsection" aria-labelledby="today-reminders-title">
       <h3 id="today-reminders-title">Reminders</h3>
       {list.length === 0 ? <>
         <p className="small">No reminders today.</p>
         <div className="today-inline">
-          {featured && <button type="button" className="underlined" onClick={() => setScheduling(true)}>Schedule today’s du’a</button>}
-          <Link className="underlined" to="/calendar">Open Calendar</Link>
+          {featured && <button type="button" className="today-link" onClick={() => setScheduling(true)}>Schedule today’s du’a</button>}
+          <Link className="today-link" to="/calendar">Open Calendar</Link>
         </div>
       </> : <ol className="today-reminders">
         {list.map(({ schedule, items }) => {
           const done = schedule.time < time;
           return <li key={schedule.id} className={done ? "is-past" : undefined}>
             <time dateTime={`${today}T${schedule.time}`}>{clockLabel(schedule.time)}</time>
-            <span>{c.targetName(schedule.target)}{done && <small> · earlier today</small>}</span>
-            <button type="button" className="underlined" onClick={() => setReading(items)} aria-label={`Read ${c.targetName(schedule.target)}`}>Read</button>
+            <span>{c.targetName(schedule.target)}{(done || schedule.id === next) && <small>{done ? "Earlier today" : "Next reminder"}</small>}</span>
+            <button type="button" className="today-link" onClick={() => setReading(items)} aria-label={`Read ${c.targetName(schedule.target)}`}>Read</button>
           </li>;
         })}
       </ol>}
       {list.length > 0 && permission !== "granted" && <p className="small">
-        To get reminders when Ijabah is closed, enable notifications in <Link className="underlined" to="/calendar">Calendar</Link>.
+        To get reminders when Ijabah is closed, enable notifications in <Link className="today-link" to="/calendar">Calendar</Link>.
       </p>}
       {reading && <DuaReader items={reading} onClose={() => setReading(null)} />}
       {scheduling && featured && <ScheduleDialog target={{ kind: "dua", id: featured.id }} date={today} onClose={() => setScheduling(false)} />}
@@ -347,30 +352,39 @@ function TodayReminders({ today, time, featured }: { today: string; time: string
 
 function TodaySaved() {
   const c = useCollection();
-  const [reading, setReading] = useState<Dua | null>(null);
+  const [reading, setReading] = useState<Dua[] | null>(null);
+  const readCount = c.items.filter(dua => c.read.includes(dua.id)).length;
   const recent = [...c.items]
     .filter(dua => !dua.personal)
     .sort((a, b) => (c.data.savedAt[b.id] ?? "").localeCompare(c.data.savedAt[a.id] ?? ""))
     .slice(0, 3);
   const collections = c.data.collections.slice(0, 4);
   return (
-    <section className="today-section" aria-labelledby="today-saved-title">
+    <section className="today-subsection" aria-labelledby="today-saved-title">
       <div className="today-section-heading">
-        <h2 id="today-saved-title">Saved du’as</h2>
-        {c.items.length > 0 && <Link className="underlined" to="/my-duas">See all ({c.items.length}) <ArrowUpRight size={14} aria-hidden="true" /></Link>}
+        <h3 id="today-saved-title">Saved du’as</h3>
+        <Link className="today-link" to="/my-duas">My Du’as <ArrowUpRight size={14} aria-hidden="true" /></Link>
       </div>
-      <div className={collections.length ? "today-columns" : undefined}>
-        {recent.length > 0 ? <ul className="today-saved" aria-label="Recently saved du’as">
-          {recent.map(dua => <li key={dua.id}>
-            <button type="button" onClick={() => setReading(dua)}>{dua.title}<ArrowUpRight size={14} aria-hidden="true" /></button>
-            <small>{dua.reference}</small>
-          </li>)}
-        </ul> : c.items.length > 0 ? <p className="small">Your personal du’as are in My Du’as.</p> : <div>
+      {c.items.length > 0 && <div className="today-library-progress">
+        <label htmlFor="today-library-progress">{readCount} of {c.items.length} marked as read</label>
+        <progress id="today-library-progress" max={c.items.length} value={readCount} />
+        <button type="button" className="today-control" onClick={() => setReading(c.items)}>Read saved du’as</button>
+      </div>}
+      <div>
+        {recent.length > 0 ? <details className="today-recent">
+          <summary>Recently saved</summary>
+          <ul className="today-saved">
+            {recent.map(dua => <li key={dua.id}>
+              <button type="button" onClick={() => setReading([dua])}>{dua.title}<ArrowUpRight size={14} aria-hidden="true" /></button>
+              <small>{dua.reference}</small>
+            </li>)}
+          </ul>
+        </details> : c.items.length === 0 && <div>
           <p className="small">No saved du’as yet.</p>
-          <Link className="underlined" to="/discover">Browse the library <ArrowUpRight size={14} aria-hidden="true" /></Link>
+          <Link className="today-link" to="/discover">Browse the library <ArrowUpRight size={14} aria-hidden="true" /></Link>
         </div>}
         {collections.length > 0 && <div>
-          <h3>Collections</h3>
+          <h4>Collections</h4>
           <ul className="today-collections">
             {collections.map(group => <li key={group.id}>
               <Link to={`/my-duas?collection=${encodeURIComponent(group.id)}`}>{group.name}<small>{c.collectionItems(group.id).length}</small></Link>
@@ -378,21 +392,16 @@ function TodaySaved() {
           </ul>
         </div>}
       </div>
-      {reading && <DuaReader items={[reading]} onClose={() => setReading(null)} />}
+      {reading && <DuaReader items={reading} onClose={() => setReading(null)} />}
     </section>
   );
 }
 
 function TodayUmmah() {
-  const firstLine = ummahDua.translation.split("\n")[1] ?? ummahDua.translation;
   return (
     <section className="today-section today-ummah" aria-labelledby="today-ummah-title">
       <h2 id="today-ummah-title">Remember the Ummah</h2>
-      <div>
-        <blockquote>“{firstLine}”</blockquote>
-        <p className="small">{ummahDua.reference}</p>
-        <Link className="underlined" to="/discover/ummah">Read the full du’a <ArrowUpRight size={14} aria-hidden="true" /></Link>
-      </div>
+      <Link className="today-control" to="/discover/ummah">Open the Ummah Corner <ArrowUpRight size={16} aria-hidden="true" /></Link>
     </section>
   );
 }

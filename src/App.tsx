@@ -52,8 +52,9 @@ function Navbar() {
     setOpen(false);
   }, [location.pathname]);
   const home = location.pathname === "/";
+  const today = location.pathname === "/today";
   return (
-    <header className={home ? "navbar desert-nav desert-nav-home" : "navbar desert-nav"}
+    <header className={`navbar desert-nav${home ? " desert-nav-home" : ""}${today ? " today-nav" : ""}`}
       onKeyDown={(event) => {
         if (open && event.key === "Escape") {
           setOpen(false);
@@ -99,7 +100,7 @@ function Navbar() {
         <NavLink to="/about">About</NavLink>
         <NavLink to="/account" className={({ isActive }) => isActive || location.pathname === "/journey" ? "active" : undefined}>Account</NavLink>
       </nav>
-      {!home && <Link className="nav-quiet" to="/my-duas">
+      {!home && !today && <Link className="nav-quiet" to="/my-duas">
         <BookOpen size={16} /> A moment for you
       </Link>}
     </header>
@@ -143,13 +144,16 @@ function CollectionFeedback() {
 }
 
 function Footer() {
+  const today = useLocation().pathname === "/today";
   return (
-    <footer className="desert-footer">
+    <footer className={today ? "desert-footer today-footer" : "desert-footer"}>
       <Link className="footer-brand" to="/">
         Ijabah
       </Link>
-      <span>A little closer, one du’a at a time.</span>
-      <span>Made for moments that matter.</span>
+      {!today && <>
+        <span>A little closer, one du’a at a time.</span>
+        <span>Made for moments that matter.</span>
+      </>}
     </footer>
   );
 }
