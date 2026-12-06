@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { ArrowUpRight, HeartHandshake, Sparkles } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import "./dua-profiles.css";
 import "./discover-sections.css";
 
@@ -31,14 +31,12 @@ export function DiscoverReflections() {
     <section className="discover-reflections" aria-labelledby="discover-reflections-heading">
       <h3 id="discover-reflections-heading">Reflections</h3>
       <div className="discover-reflection-grid">
-        <Link className="discover-reflection-card" to="/discover/uplifters">
-          <Sparkles size={20} aria-hidden="true" />
-          <span><strong>Uplifters</strong><small>Gentle reminders for when your heart feels tired.</small></span>
+        <Link className="discover-reflection-card discover-uplifters" to="/discover/uplifters">
+          <span><strong>Uplifters</strong><small>Read short reflections</small></span>
           <ArrowUpRight size={17} aria-hidden="true" />
         </Link>
-        <Link className="discover-reflection-card" to="/discover/ummah">
-          <HeartHandshake size={20} aria-hidden="true" />
-          <span><strong>The Ummah Corner</strong><small>Don’t forget the Ummah: make du’a, understand, and help Palestine, Sudan and Congo.</small></span>
+        <Link className="discover-reflection-card discover-ummah" to="/discover/ummah">
+          <span><strong>The Ummah Corner</strong><small>Make du’a for Palestine, Sudan, and Congo</small></span>
           <ArrowUpRight size={17} aria-hidden="true" />
         </Link>
       </div>

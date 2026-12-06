@@ -331,14 +331,13 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
     return left.localeCompare(right, "en");
   });
   return (
-    <main className="section page">
+    <main className="section page discover-page">
       <Heading
         eyebrow="THE DU’A LIBRARY"
-        title={prophetic ? "Prophetic Du’as" : "Words for every season."}
-        text={prophetic ? "Read and save supplications from the lives of the prophets in the Qur’an." : "Find a prayer to carry with you."}
+        title={prophetic ? "Prophetic Du’as" : "Discover du’as"}
+        text={prophetic ? "Read and save supplications from the lives of the prophets in the Qur’an." : undefined}
       />
       <DiscoverSections />
-      {!prophetic && !calendarDay && <DiscoverReflections />}
       <div className="library-controls discover-library-controls">
         <label className="search">
           <Search size={19} />
@@ -364,6 +363,7 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
           Show transliteration
         </label>
       </div>
+      {!prophetic && !calendarDay && !query.trim() && activeCategory === "All" && <DiscoverReflections />}
       {calendarDay && <div className="daily-browse-bar">
         <div>
           <CalendarDays size={20} aria-hidden="true" />

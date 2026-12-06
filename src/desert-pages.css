@@ -262,9 +262,9 @@
 }
 .personal-library .library-search {
   display: grid;
-  flex: 1 1 13rem;
+  flex: 1 1 auto;
   gap: .35rem;
-  max-width: 27rem;
+  width: min(100%, 27rem);
   font-weight: 650;
 }
 .personal-library .library-search input {

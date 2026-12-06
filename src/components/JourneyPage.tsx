@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BellRing, ChevronLeft, ChevronRight, Download, EyeOff, HandHeart, NotebookPen, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useAuth } from "../state/Auth";
@@ -87,11 +87,15 @@ function Journey({ owner, firstName }: { owner?: string; firstName: string }) {
       <section className="journey-overview" aria-labelledby="journey-overview-title">
         <h2 id="journey-overview-title">Activity</h2>
         <div className="journey-columns">
-          <MonthCalendar summary={summary} today={today} selected={selected} onSelect={setSelected} />
+          <ActivityGrid summary={summary} today={today} selected={selected} onSelect={setSelected} />
           <Stats summary={summary} hideStreaks={prefs.hideStreaks} />
         </div>
       </section>
       <DayDetail j={j} day={selected} today={today} moments={summary.byDay.get(selected) ?? []} tracking={prefs.trackingEnabled} />
+      <details className="journey-calendar-disclosure">
+        <summary>Browse older dates</summary>
+        <MonthCalendar summary={summary} today={today} selected={selected} onSelect={setSelected} />
+      </details>
       {isNew && <p className="journey-empty"><Link className="underlined" to="/today">Read today’s du’a</Link></p>}
 
       {summary.recent.length > 0 && (
@@ -140,6 +144,53 @@ function Stats({ summary, hideStreaks }: { summary: JourneySummary; hideStreaks:
         </div>
       ))}
     </section>
+  );
+}
+
+function ActivityGrid({ summary, today, selected, onSelect }: {
+  summary: JourneySummary; today: string; selected: string; onSelect: (day: string) => void;
+}) {
+  const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const grid = scroll.current;
+    if (grid) grid.scrollLeft = grid.scrollWidth;
+  }, [today]);
+  const weeks = 13;
+  const weekday = new Date(today + "T12:00:00Z").getUTCDay();
+  const first = addDays(today, -((weeks - 1) * 7 + weekday));
+  const days = Array.from({ length: weeks * 7 }, (_, index) => addDays(first, index));
+  const activeDay = selected < first || selected > today ? today : selected;
+  return (
+    <div className="journey-activity">
+      <h3 id="journey-activity-dates">13-week activity</h3>
+      <p>{dayLabel(first, { month: "short", day: "numeric" })} – {dayLabel(today, { month: "short", day: "numeric" })}</p>
+      <div className="journey-activity-scroll" ref={scroll}>
+        <div className="journey-activity-dots" role="group" aria-labelledby="journey-activity-dates">
+          {days.map(day => {
+            if (day > today) return <span key={day} aria-hidden="true" />;
+            const count = summary.byDay.get(day)?.length ?? 0;
+            const label = `${dayLabel(day)}: ${plural(count, "du’a moment", "du’a moments")}`;
+            return <button key={day} type="button" aria-label={label} title={label} data-day={day}
+              tabIndex={day === activeDay ? 0 : -1}
+              aria-pressed={day === selected} data-level={Math.min(count, 3)}
+              onKeyDown={event => {
+                const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 }[event.key];
+                if (!step) return;
+                event.preventDefault();
+                const next = addDays(day, step);
+                if (next < first || next > today) return;
+                onSelect(next);
+                scroll.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus();
+              }}
+              onClick={() => onSelect(day)} />;
+          })}
+        </div>
+      </div>
+      <p className="journey-activity-selection" aria-live="polite">
+        {dayLabel(selected)} · {plural(summary.byDay.get(selected)?.length ?? 0, "du’a moment", "du’a moments")}
+      </p>
+      <p className="journey-activity-legend">Darker blocks show more recorded moments.</p>
+    </div>
   );
 }
 

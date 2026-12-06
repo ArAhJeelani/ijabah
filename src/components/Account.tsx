@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../state/supabase";
@@ -15,8 +15,8 @@ const copy = {
   password: ["Choose a new password", "Use at least 12 characters.", "Update password"],
 };
 
-function AccountLayout({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
-  return <main className="account-page">
+function AccountLayout({ title, text, children, overview = false }: { title: string; text?: string; children: ReactNode; overview?: boolean }) {
+  return <main className={overview ? "account-page account-overview" : "account-page"}>
     <div className="account-landscape" aria-hidden="true" />
     <div className="account-content">
       <h1>{title}</h1>
@@ -213,38 +213,38 @@ export function AccountPage() {
     }
   }
 
-  return <AccountLayout title="Your account" text={firstName ? `Assalamu Alaikum, ${firstName}.` : undefined}>
-    {loading ? <p role="status">Checking your session…</p> : <>
-      <section className="account-section" aria-labelledby="account-journey">
-        <h2 id="account-journey">Du’a activity</h2>
-        <Link className="account-action account-action-secondary" to="/journey">My Journey</Link>
-      </section>
-      {!user && supabase && <p><Link to="/login">Sign in</Link> to sync your du’as and activity.</p>}
-    </>}
-    {user && <>
-      {status && <p className="account-notice" role="status">{status}</p>}
-      {error && <p className="account-notice account-notice-error" role="alert">{error}</p>}
-      <section className="account-section" aria-labelledby="personal-info">
-        <h2 id="personal-info">Personal information</h2>
-        <p><strong>Email</strong><br />{user.email}</p>
-        {!firstName && <p>Add your first name to personalize your welcome.</p>}
-        <form key={user.id} className="account-form" onSubmit={update}>
-          <label>First name<input name="name" autoComplete="given-name" maxLength={80} defaultValue={firstName} required /></label>
-          <button type="submit" className="account-action" disabled={busy}>Save name</button>
-        </form>
-      </section>
-      <section className="account-section" aria-labelledby="account-settings">
-        <h2 id="account-settings">Account settings</h2>
-        <p>Keep a copy of your saved du’as, collections, and schedules.</p>
-        <Link className="account-action account-action-secondary" to="/my-duas#organizer-backup-heading">Back up my du’as</Link>
-      </section>
-      <section className="account-section" aria-labelledby="account-security">
-        <h2 id="account-security">Security</h2>
-        <div className="account-actions">
-          <Link className="account-action account-action-secondary" to="/account/password">Change password</Link>
-          <button type="button" className="account-action account-action-secondary" onClick={signOut} disabled={busy || cloud?.state === "syncing"}>Sign out</button>
-        </div>
-      </section>
-    </>}
+  return <AccountLayout title="Your account" overview>
+    <Link className="account-action account-journey" to="/journey">My Journey</Link>
+    {loading ? <p role="status">Checking your session…</p> : <details className="account-settings">
+      <summary>Settings</summary>
+      {!user && (supabase
+        ? <p><Link to="/login">Sign in</Link> to sync your du’as and activity.</p>
+        : <p>You’re using Ijabah as a guest.</p>)}
+      {user && <>
+          {status && <p className="account-notice" role="status">{status}</p>}
+          {error && <p className="account-notice account-notice-error" role="alert">{error}</p>}
+          <section className="account-section" aria-labelledby="personal-info">
+            <h2 id="personal-info">Personal information</h2>
+            <p><strong>Email</strong><br />{user.email}</p>
+            {!firstName && <p>Add your first name to personalize your welcome.</p>}
+            <form key={user.id} className="account-form" onSubmit={update}>
+              <label>First name<input name="name" autoComplete="given-name" maxLength={80} defaultValue={firstName} required /></label>
+              <button type="submit" className="account-action" disabled={busy}>Save name</button>
+            </form>
+          </section>
+          <section className="account-section" aria-labelledby="account-settings">
+            <h2 id="account-settings">Backup</h2>
+            <p>Keep a copy of your saved du’as, collections, and schedules.</p>
+            <Link className="account-action account-action-secondary" to="/my-duas#organizer-backup-heading">Back up my du’as</Link>
+          </section>
+          <section className="account-section" aria-labelledby="account-security">
+            <h2 id="account-security">Security</h2>
+            <div className="account-actions">
+              <Link className="account-action account-action-secondary" to="/account/password">Change password</Link>
+              <button type="button" className="account-action account-action-secondary" onClick={signOut} disabled={busy || cloud?.state === "syncing"}>Sign out</button>
+            </div>
+          </section>
+      </>}
+    </details>}
   </AccountLayout>;
 }

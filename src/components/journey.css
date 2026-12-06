@@ -29,6 +29,11 @@
 }
 
 .journey-hero {
+  padding: clamp(1.25rem, 5vw, 3rem);
+  border-radius: 1rem;
+  color: #fff3e1;
+  background: linear-gradient(90deg, #25150ef5, #25150e75),
+    #382219 url("/assets/journey-prayer-room.jpg") right 62% / cover no-repeat;
   text-align: start;
   animation: journey-rise 0.4s ease-out both;
 }
@@ -37,7 +42,7 @@
   display: block;
   font-family: var(--font-arabic);
   font-size: clamp(1.6rem, 4vw, 2.2rem);
-  color: var(--desert-accent);
+  color: #f1c193;
 }
 
 .journey-page .journey-hero h1 {
@@ -50,7 +55,7 @@
 .journey-greeting {
   max-width: 34rem;
   margin: 0 0 1rem;
-  color: var(--journey-soft);
+  color: #f1dac5;
   line-height: 1.7;
 }
 
@@ -366,8 +371,8 @@
   border: 1px solid #a1785b;
   border-radius: 1rem;
   color: #fff3e1;
-  background: #382219 url("/assets/desert-dua-hero-textured.jpg") center 37% / cover;
-  background-blend-mode: multiply;
+  background: linear-gradient(100deg, #382219e8, #38221988),
+    #382219 url("/assets/journey-lantern-shelf.jpg") center 37% / cover no-repeat;
 }
 .journey-overview > h2 {
   margin: 0 0 .85rem;
@@ -391,4 +396,38 @@
 @media (max-width: 42rem) {
   .journey-overview .journey-columns { grid-template-columns: minmax(0,1fr); }
   .journey-overview .journey-grid { gap: .15rem; }
+}
+
+.journey-activity { padding: .85rem; background: #f4e4d0; color: #382219; border-radius: .75rem; min-width: 0; }
+.journey-activity h3 { margin: 0; color: inherit; font: 700 1rem/1.3 var(--font-body); }
+.journey-activity p { margin: .3rem 0; font-size: .83rem; }
+.journey-activity-scroll { overflow-x: auto; padding: .25rem; }
+.journey-activity-dots {
+  display: grid;
+  grid-template: repeat(7, 25px) / repeat(13, minmax(25px, 1fr));
+  grid-auto-flow: column;
+  min-width: 325px;
+}
+.journey-activity-dots button {
+  display: grid;
+  place-items: center;
+  border-radius: .3rem;
+}
+.journey-activity-dots button::after {
+  content: "";
+  width: .95rem;
+  height: .74rem;
+  border-radius: .22rem;
+  background: #d9bea3;
+}
+.journey-activity-dots [data-level="1"]::after { background: #a46744; }
+.journey-activity-dots [data-level="2"]::after { background: #80492f; }
+.journey-activity-dots [data-level="3"]::after { background: #512b1e; }
+.journey-activity-dots button:hover, .journey-activity-dots [aria-pressed="true"] { background: #e8c7a5; }
+.journey-activity-dots [aria-pressed="true"] { box-shadow: inset 0 0 0 1px #5b3425; }
+.journey-overview .journey-activity-dots button:focus-visible { outline: 2px solid #512b1e; outline-offset: -2px; }
+.journey-calendar-disclosure summary { cursor: pointer; padding-block: .75rem; font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) {
+  .journey-activity-dots button::after { transition: scale .18s, background-color .18s; }
+  .journey-activity-dots [aria-pressed="true"]::after { scale: 1.15; }
 }

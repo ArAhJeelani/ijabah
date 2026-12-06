@@ -11,6 +11,8 @@ const artwork = [
   "assets/dua-moments-rain.jpg",
   "assets/dua-moments-sunset.jpg",
   "assets/ijabah-logo-desert-sky.jpg",
+  "assets/journey-lantern-shelf.jpg",
+  "assets/journey-prayer-room.jpg",
   "assets/night.webp",
   "assets/painted-canvas-v1.webp",
   "assets/sujood.webp",

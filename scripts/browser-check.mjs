@@ -279,6 +279,7 @@ const supabaseConfigured = await (async () => {
   await page.goto(`${base}/account`);
   const account = page.getByRole("main");
   await account.getByRole("link", { name: "My Journey" }).waitFor();
+  await account.getByText("Settings", { exact: true }).click();
   const signIn = await account.getByRole("link", { name: "Sign in" }).count();
   await context.close();
   return signIn > 0;
@@ -370,6 +371,10 @@ if (!supabaseConfigured) {
     await mock.attach(context);
     const page = await context.newPage();
     await page.goto(`${base}/account`);
+    const settings = page.locator(".account-settings");
+    await settings.locator("summary").waitFor();
+    expect(await settings.getAttribute("open") === null, "account settings opened by default");
+    await settings.locator("summary").click();
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.waitForURL(/\/login/);
     await page.goto(`${base}/today`);
