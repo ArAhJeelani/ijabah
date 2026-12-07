@@ -26,3 +26,18 @@ export const supabase = url && key?.startsWith("sb_publishable_") && supportedUr
       },
     })
   : null;
+
+// Public telemetry uses the publishable key and leaves the signed-in session out.
+export function sendDonationClick(community: string, destination: string, browserId: string) {
+  if (!supabase || !url || !key) return;
+  void fetch(`${url.replace(/\/$/, "")}/rest/v1/rpc/record_donation_link_click`, {
+    method: "POST",
+    headers: { apikey: key, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_community: community, p_destination: destination, p_browser_id: browserId }),
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    keepalive: true,
+  }).catch(() => {
+    // A failed count must never interrupt opening the donation link.
+  });
+}

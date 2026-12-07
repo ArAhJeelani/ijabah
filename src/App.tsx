@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, matchPath, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowUpRight,
   BookOpen,
@@ -176,9 +176,10 @@ function Heading({
 }
 function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
   const c = useCollection();
+  const { loading, session } = useAuth();
   return (
     <main className="desert-home">
-      <DesertHero />
+      <DesertHero showSignup={Boolean(supabase && !loading && !session)} />
       <section className="intro-strip">
         <span lang="ar" dir="rtl">
           وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ
@@ -190,7 +191,6 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
           </a>
         </p>
         <div className="desert-intro-actions">
-          <Link className="desert-replay" to="/today">Open your day</Link>
           <button type="button" className="desert-replay" onClick={onReplayIntro}>
             Replay the Three Ways intro
           </button>
@@ -201,8 +201,8 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
       <section id="featured" className="section">
         <div className="section-top">
           <Heading
-            eyebrow="WORDS TO CARRY WITH YOU"
-            title="A du’a for where you are."
+            eyebrow="FROM THE LIBRARY"
+            title="Du’as to read"
           />
           <Link className="underlined" to="/discover">
             Explore the library <ArrowUpRight size={16} />
@@ -216,15 +216,14 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
       </section>
       <section className="section categories-section">
         <Heading
-          eyebrow="COME AS YOU ARE"
-          title="What’s on your heart?"
-          text="Begin with a feeling. Find words to meet it."
+          eyebrow="DISCOVER"
+          title="Browse by topic"
         />
         <div className="category-grid">
           {[
-            ["Everyday blessings", "For the ordinary & extraordinary"],
-            ["Guidance", "When you need a little direction"],
-            ["Knowledge", "For a mind that keeps growing"],
+            ["Everyday blessings", "Du’as for daily life"],
+            ["Guidance", "Du’as for direction and steadiness"],
+            ["Knowledge", "Du’as for useful knowledge"],
           ].map(([name, desc]) => (
             <Link
               key={name}
@@ -241,32 +240,16 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
         <div className="night-feature-image" />
         <div>
           <span className="eyebrow">TAHAJJUD TONIGHT</span>
-          <h2>
-            When the world rests,
-            <br />
-            <i>let your heart speak.</i>
-          </h2>
-          <p>
-            Find the last third of your night. Make room for a moment of prayer,
-            reflection, and hope.
-          </p>
+          <h2>Find the last third of the night</h2>
           <Link className="button light" to="/tahajjud">
-            In the quiet of the night <Moon size={17} />
+            Check Tahajjud time <Moon size={17} aria-hidden="true" />
           </Link>
         </div>
       </section>
       <section className="collection-invite section">
         <span className="eyebrow">YOUR PERSONAL PRAYER JOURNAL</span>
-        <h2>
-          Keep what speaks
-          <br />
-          to your <i>heart.</i>
-        </h2>
-        <p>
-          Gather your du’as in one place. Return to them in your own time,
-          <br /> at your own pace.{" "}
-          {c.items.length > 0 && `${c.items.length} already waiting for you.`}
-        </p>
+        <h2>My Du’as</h2>
+        <p>{c.items.length > 0 ? `${c.items.length} saved` : "Save du’as and organize them into collections."}</p>
         <Link className="button" to="/my-duas">
           Your Du’a Collection <ArrowUpRight size={18} />
         </Link>
@@ -554,18 +537,9 @@ function About() {
     </main>
   );
 }
-const introSeenKey = "ijabah:three-ways-intro-seen";
-
 export default function App() {
   const online = useOnline();
-  const [introPending, setIntroPending] = useState(() => {
-    try {
-      return localStorage.getItem(introSeenKey) === null;
-    } catch {
-      return true;
-    }
-  });
-  const introStarted = useRef(false);
+  const [introPending, setIntroPending] = useState(false);
   const location = useLocation(), c = useCollection();
   const { loading, session } = useAuth();
   const navigate = useNavigate();
@@ -573,38 +547,22 @@ export default function App() {
   const previewingWelcome = import.meta.env.DEV && new URLSearchParams(location.search).get("preview") === "welcome";
   const finishWelcome = useCallback(() => setWelcoming(false), []);
   const welcomeRequested = location.pathname === "/" && location.state?.authWelcome === true;
-  const [checkingEntry, setCheckingEntry] = useState(location.pathname === "/");
-  const checkSignup = Boolean(supabase) && checkingEntry && location.pathname === "/";
   const showWelcome = Boolean(session) && location.pathname === "/" && (welcomeRequested || welcoming);
-  const opening = location.pathname === "/" && introPending && !previewingWelcome && !welcomeRequested && !showWelcome &&
-    !(checkSignup && (loading || !session));
+  const opening = location.pathname === "/" && introPending && !previewingWelcome && !welcomeRequested && !showWelcome;
   useEffect(() => {
     if (!welcomeRequested || loading) return;
     if (session) {
       setWelcoming(true);
       setIntroPending(false);
-      try { localStorage.setItem(introSeenKey, "1"); } catch { /* Continue with the in-memory preference. */ }
     }
     navigate("/", { replace: true, state: null });
   }, [welcomeRequested, loading, session, navigate]);
   useEffect(() => {
     if (location.pathname !== "/") {
-      setCheckingEntry(false);
+      setIntroPending(false);
       setWelcoming(false);
     }
   }, [location.pathname]);
-  useEffect(() => {
-    if (opening) {
-      introStarted.current = true;
-      try {
-        localStorage.setItem(introSeenKey, "1");
-      } catch {
-        // Navigation still works when browser storage is unavailable.
-      }
-    } else if (introStarted.current) {
-      setIntroPending(false);
-    }
-  }, [opening]);
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     document.title =
@@ -628,10 +586,6 @@ export default function App() {
   }, [location.pathname]);
   if (previewingWelcome)
     return <WelcomePreview />;
-  if (checkSignup && loading)
-    return <main className="section page" role="status">Checking your session…</main>;
-  if (checkSignup && !session)
-    return <Navigate to="/signup" replace />;
   if (welcomeRequested && loading)
     return <main className="section page" role="status">Opening Ijabah…</main>;
   if (matchPath("/signup", location.pathname))

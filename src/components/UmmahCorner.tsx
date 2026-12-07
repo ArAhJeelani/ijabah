@@ -9,6 +9,7 @@ import {
 } from "../data/ummahCorner";
 import { useAuth } from "../state/Auth";
 import { useCollection } from "../state/Collection";
+import { trackDonationClick } from "../state/donationClicks";
 import { clearRemembered, readRemembered, recordRemembered, rememberedKey, type Remembered } from "../state/ummahReflection";
 import { dateKey } from "../utils/calendar";
 import { DuaCard } from "./DuaCard";
@@ -64,8 +65,8 @@ export default function UmmahCorner() {
       <h1>The Ummah Corner</h1>
       <p>Choose a community to make du’a, learn what people are facing, and find ways to help.</p>
       <img
-        src="/assets/desert-dua-hero-prayer-mat-1672.jpg"
-        alt=""
+        src="/assets/ummah-moonlit-flags.jpg"
+        alt="The flags of Palestine, Sudan, and the Democratic Republic of the Congo on a moonlit ridge."
         width={1672} height={941} decoding="async"
       />
     </header>
@@ -253,7 +254,13 @@ function TakeAction({ community }: { community: Community }) {
         <p>{resource.description}</p>
         <div className="ummah-corner-links">
           <a className="underlined" href={resource.learnUrl} target="_blank" rel="noopener noreferrer">Learn about their work <ArrowUpRight size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
-          {resource.giveUrl && <a className="underlined" href={resource.giveUrl} target="_blank" rel="noopener noreferrer">Give through their site <ArrowUpRight size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>}
+          {resource.giveUrl && <a className="underlined" href={resource.giveUrl} target="_blank" rel="noopener noreferrer"
+            onClick={event => trackDonationClick(community.id, event.currentTarget.href)}
+            onAuxClick={event => {
+              if (event.button === 1) trackDonationClick(community.id, event.currentTarget.href);
+            }}>
+            Give through their site <ArrowUpRight size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
+          </a>}
         </div>
       </li>)}
     </ul>
@@ -265,6 +272,7 @@ function TakeAction({ community }: { community: Community }) {
         <li>If you need a tax receipt, check that the charity is registered where you live.</li>
       </ul>
       <p className="small">Ijabah is not affiliated with these organizations and receives nothing from them. Links checked on {formatDay(resourcesCheckedOn)}.</p>
+      <p className="small">Ijabah counts clicks on donation links using a random browser code for each destination.</p>
     </div>
     <div className="ummah-corner-actions">
       <button className="button outline" type="button" onClick={() => void share()}><Share2 size={17} aria-hidden="true" /> Share this page</button>

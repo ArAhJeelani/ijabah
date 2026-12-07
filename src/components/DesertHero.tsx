@@ -12,7 +12,7 @@ function moveAtmosphere(event: PointerEvent<HTMLElement>) {
   hero.style.setProperty("--breeze-y", `${(event.clientY - bounds.top - bounds.height / 2) / bounds.height * 8}px`);
 }
 
-export function DesertHero() {
+export function DesertHero({ showSignup }: { showSignup: boolean }) {
   return (
     <section
       className="desert-hero"
@@ -52,6 +52,7 @@ export function DesertHero() {
           <Link className="desert-hero-cta" to="/today"><BookOpen size={18} aria-hidden="true" /> Today’s du’a</Link>
           <Link className="desert-hero-cta desert-hero-secondary" to="/discover">Explore du’as <ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
+        {showSignup && <Link className="desert-hero-signup" to="/signup">Create an account</Link>}
       </div>
     </section>
   );

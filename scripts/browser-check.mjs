@@ -106,6 +106,24 @@ const todayText = page => page.locator("main").innerText();
 
 // 1. Visual -----------------------------------------------------------------------------
 const mock = createMockSupabase();
+await check("a first visit opens Home with Today and Discover in view", async () => {
+  const { context, page } = await newPage({ ...phone, reducedMotion: "reduce" }, mock);
+  try {
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    const hero = page.locator(".desert-hero");
+    await hero.getByRole("heading", { name: "One Dua Away" }).waitFor();
+    expect(new URL(page.url()).pathname === "/", "Home redirected on the first visit");
+    for (const label of ["Today’s du’a", "Explore du’as"]) {
+      const box = await hero.getByRole("link", { name: label }).boundingBox();
+      expect(box && box.y + box.height <= phone.viewport.height, `${label} is outside the initial viewport`);
+    }
+    await hero.getByRole("link", { name: "Today’s du’a" }).click();
+    await featured(page).waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
 for (const [label, options] of [["desktop", desktop], ["mobile", phone]]) {
   await check(`Today renders on ${label} without layout or accessibility problems`, async () => {
     const { context, page, errors } = await newPage(options, mock);

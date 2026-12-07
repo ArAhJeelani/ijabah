@@ -60,13 +60,17 @@
 }
 
 .discover-uplifters { --reflection-art: url("/assets/discover-painted-uplifters.jpg"); }
-.discover-ummah { --reflection-art: url("/assets/desert-dua-hero-prayer-mat-1000.jpg"); }
+.discover-ummah {
+  --reflection-art: url("/assets/ummah-moonlit-flags.jpg");
+  --reflection-position: center 57%;
+}
 .discover-reflection-card::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(0deg, #23140ef5, #23140e24 85%), var(--reflection-art) center 43% / cover no-repeat;
+  background: linear-gradient(0deg, #23140ef5, #23140e24 85%),
+    var(--reflection-art) var(--reflection-position, center 43%) / cover no-repeat;
 }
 .discover-reflection-card:hover { border-color: #d7aa80; }
 .discover-reflection-card:focus-visible { outline: 2px solid var(--desert-accent); outline-offset: 3px; }

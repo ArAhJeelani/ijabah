@@ -31,20 +31,20 @@ export function TodaysDua() {
   return (
     <section className="section todays-dua" aria-labelledby="todays-dua-heading">
       <div className="todays-dua-copy">
-        <h2 id="todays-dua-heading">Today’s Du’a</h2>
+        <h2 id="todays-dua-heading">Next reminder</h2>
         {next ? <>
           <p className="todays-dua-appointment">
             <CalendarDays size={16} aria-hidden="true" />
             <time dateTime={`${next.date}T${next.schedule.time}`}>{dayLabel} · {timeLabel}</time>
           </p>
           <h3>{collection.targetName(next.schedule.target)}</h3>
-        </> : <p>Choose a du’a to return to today.</p>}
+        </> : <p>No upcoming reminders.</p>}
       </div>
       <div className="todays-dua-actions">
         {next ? <>
           <button type="button" className="button" onClick={() => setReading(next.items)}>Read du’a</button>
           <Link className="underlined" to={`/calendar?date=${next.date}`}>View in Calendar <ArrowUpRight size={16} aria-hidden="true" /></Link>
-        </> : <Link className="button" to="/discover">Choose a du’a <ArrowUpRight size={16} aria-hidden="true" /></Link>}
+        </> : <Link className="button" to="/calendar">Open Calendar <ArrowUpRight size={16} aria-hidden="true" /></Link>}
       </div>
       {reading && <DuaReader items={reading} onClose={() => setReading(null)} />}
     </section>

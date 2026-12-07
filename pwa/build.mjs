@@ -18,6 +18,7 @@ const artwork = [
   "assets/night.webp",
   "assets/painted-canvas-v1.webp",
   "assets/sujood.webp",
+  "assets/ummah-moonlit-flags.jpg",
   "assets/uplifters-allahs-plan.jpg",
   "assets/uplifters-featured.jpg",
 ];
