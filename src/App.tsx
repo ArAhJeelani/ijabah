@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Link, matchPath, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowUpRight,
   BookOpen,
@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { duas, type Dua } from "./data/duas";
+import { duaTopics, duaTopicPath, libraryMetadata, topicDuas } from "./data/duaTopics";
+import { searchDuas } from "./utils/duaSearch";
 import { useCollection } from "./state/Collection";
 import { DuaCard } from "./components/DuaCard";
 import { TahajjudCalculator } from "./components/TahajjudCalculator";
@@ -227,7 +229,7 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
           ].map(([name, desc]) => (
             <Link
               key={name}
-              to={"/discover?category=" + encodeURIComponent(name)}
+              to={duaTopicPath(duaTopics.find(topic => topic.name === name)!)}
             >
               <h3>{name}</h3>
               <p>{desc}</p>
@@ -269,38 +271,32 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
   );
 }
 function Discover({ prophetic = false }: { prophetic?: boolean }) {
-  const location = useLocation(),
-    [query, setQuery] = useState(""),
-    [category, setCategory] = useState(
-      new URLSearchParams(location.search).get("category") || "All",
-    ),
-    [trans, setTrans] = useState(false);
+  const { topicSlug } = useParams();
+  const topic = duaTopics.find(item => item.slug === topicSlug);
+  const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState("");
+  const [trans, setTrans] = useState(false);
+  const category = params.get("category") || "All";
   const collection = useCollection();
-  const selected = collectionDate(new URLSearchParams(location.search).get("date"));
+  const selected = collectionDate(params.get("date"));
   const day = dateKey(selected);
   const count = collection.dayCount(day);
-  const calendarDay = new URLSearchParams(location.search).has("date") ? day : undefined;
-  const library = prophetic ? duas.filter((dua) => dua.prophet) : duas;
+  const calendarDay = params.has("date") ? day : undefined;
+  const library = topic ? topicDuas(duas, topic) : prophetic ? duas.filter((dua) => dua.prophet) : duas;
   const categories = ["All", ...new Set(library.flatMap((d) => d.categories ?? [d.category]))];
-  const activeCategory = categories.includes(category) ? category : "All";
-  const found = library.filter(
-    (d) =>
-      (activeCategory === "All" || (d.categories ?? [d.category]).includes(activeCategory)) &&
-      [
-        d.title,
-        d.prophet,
-        d.prophetGroup,
-        d.arabic,
-        d.translation,
-        d.context,
-        ...(d.categories ?? [d.category]),
-        d.reference,
-        d.transliteration,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
+  const activeCategory = !topic && categories.includes(category) ? category : "All";
+  const found = searchDuas(library.filter(d =>
+    activeCategory === "All" || (d.categories ?? [d.category]).includes(activeCategory),
+  ), query);
+  const searching = Boolean(query.trim());
+
+  function setCategory(value: string) {
+    const next = new URLSearchParams(params);
+    if (value === "All") next.delete("category");
+    else next.set("category", value);
+    setParams(next, { replace: true });
+  }
+
   const groups = new Map<string, Dua[]>();
   for (const dua of found) {
     const prophet = dua.prophetGroup ?? dua.prophet ?? "";
@@ -313,30 +309,32 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
     if (!right) return -1;
     return left.localeCompare(right, "en");
   });
+  if (topicSlug && !topic) return <Navigate to="/discover" replace />;
   return (
     <main className="section page discover-page">
       <Heading
         eyebrow="THE DU’A LIBRARY"
-        title={prophetic ? "Prophetic Du’as" : "Discover du’as"}
-        text={prophetic ? "Read and save supplications from the lives of the prophets in the Qur’an." : undefined}
+        title={topic?.title ?? (prophetic ? "Prophetic Du’as" : "Discover du’as")}
+        text={topic?.description ?? (prophetic ? "Read and save supplications from the lives of the prophets in the Qur’an." : undefined)}
       />
       <DiscoverSections />
       <div className="library-controls discover-library-controls">
         <label className="search">
           <Search size={19} />
           <input
-            aria-label="Search duas"
-            placeholder="Search a feeling, a word, a hope…"
+            type="search"
+            aria-label="Search du’as by topic, verse, or situation"
+            placeholder={topic ? `Search du’as for ${topic.name.toLowerCase()}…` : "Try “I need help with school”"}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
-        <label className="discover-category">
+        {!topic && <label className="discover-category">
           <span>Category</span>
           <select value={activeCategory} onChange={(event) => setCategory(event.target.value)}>
             {categories.map((option) => <option key={option} value={option}>{option === "All" ? "All categories" : option}</option>)}
           </select>
-        </label>
+        </label>}
         <label className="checkbox">
           <input
             type="checkbox"
@@ -346,7 +344,18 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
           Show transliteration
         </label>
       </div>
-      {!prophetic && !calendarDay && !query.trim() && activeCategory === "All" && <DiscoverReflections />}
+      {!prophetic && !calendarDay && !searching && activeCategory === "All" && <>
+        {!topic && <div className="discover-search-examples">
+          {["I need help with school", "I’m worried", "A du’a for my parents"].map(example =>
+            <button key={example} type="button" className="underlined" onClick={() => setQuery(example)}>{example}</button>
+          )}
+        </div>}
+        <nav className="discover-topic-links" aria-label="Browse du’a topics">
+          {topic && <Link to="/discover">All du’as</Link>}
+          {duaTopics.map(item => <NavLink key={item.slug} to={duaTopicPath(item)}>{item.name}</NavLink>)}
+        </nav>
+        {!topic && <DiscoverReflections />}
+      </>}
       {calendarDay && <div className="daily-browse-bar">
         <div>
           <CalendarDays size={20} aria-hidden="true" />
@@ -361,7 +370,9 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
       <p className="small" aria-live="polite">
         {found.length} {found.length === 1 ? "prayer" : "prayers"}
       </p>
-      <div className="dua-library-groups">
+      {searching ? <div className="dua-grid">
+        {found.map(dua => <DuaCard key={dua.id} dua={dua} transliteration={trans} day={calendarDay} />)}
+      </div> : <div className="dua-library-groups">
         {orderedGroups.map(([prophet, entries]) => (
           <section className="dua-library-group" key={prophet}>
             <h3>{prophet ? `Prophet ${prophet}` : "Other du’as"}</h3>
@@ -372,7 +383,7 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
             </div>
           </section>
         ))}
-      </div>
+      </div>}
       {!found.length && (
         <div className="empty">
           <h3>No prayers found.</h3>
@@ -389,7 +400,7 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
         </div>
       )}
       <p className="source-note">
-        Each entry links to its source. English meanings and transliteration are
+        Source references accompany the du’as. English meanings and transliteration are
         reading aids. {prophetic && (
           <a href="https://quran.com/duas/prophets" target="_blank" rel="noreferrer">
             View the collection on Quran.com ↗
@@ -565,8 +576,10 @@ export default function App() {
   }, [location.pathname]);
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const path = location.pathname.replace(/\/$/, "") || "/";
+    const metadata = libraryMetadata(path);
     document.title =
-      ({
+      (metadata?.title ?? ({
         "/discover": "Discover Du’as",
         "/discover/ummah": "The Ummah Corner",
         "/discover/uplifters": "Uplifters",
@@ -582,7 +595,20 @@ export default function App() {
         "/signup": "Create an account",
         "/login": "Sign in",
         "/about": "About Ijabah",
-      }[location.pathname] || "One Dua Away") + " · Ijabah";
+      }[location.pathname] || "One Dua Away")) + " · Ijabah";
+    document.querySelector('meta[name="description"]')?.setAttribute(
+      "content", metadata?.description ?? "Discover, collect, and return to meaningful du’as. Ijabah — One Dua Away.",
+    );
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const siteUrl = import.meta.env.VITE_SITE_URL?.trim().replace(/\/$/, "");
+    if (metadata && siteUrl) {
+      const link = canonical ?? document.createElement("link");
+      link.rel = "canonical";
+      link.href = siteUrl + path;
+      if (!canonical) document.head.append(link);
+    } else {
+      canonical?.remove();
+    }
   }, [location.pathname]);
   if (previewingWelcome)
     return <WelcomePreview />;
@@ -630,6 +656,7 @@ export default function App() {
                 setIntroPending(true);
               }} />} />
               <Route path="/discover" element={<Discover key="all" />} />
+              <Route path="/discover/topics/:topicSlug" element={<Discover />} />
               <Route path="/discover/when-to-make-dua" element={<DuaMomentsPage />} />
               <Route path="/discover/ummah" element={<UmmahCorner />} />
               <Route path="/discover/uplifters" element={<UpliftersPage />} />

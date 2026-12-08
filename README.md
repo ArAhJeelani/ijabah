@@ -36,6 +36,10 @@ Calculator entries use the browser’s timezone, explicitly displayed in the UI.
 
 Before adding content, verify the Arabic against the linked Qur’an verse or an identified hadith edition, check verse excerpts and hadith grading, record translator permission/attribution, and obtain a second editorial review. The starter English text is a rendering of meaning, not an attributed published translation. Personal prayers never receive scriptural authenticity claims. Broader categories appear only when reviewed content exists.
 
+## Library search and indexing
+
+Discover ranks the published catalog using the words in a visitor’s search and topic cues such as school, studying, and exams. Production builds emit HTML for Discover, Prophetic Du’as, and the topic pages. Set `VITE_SITE_URL` to the final public HTTPS origin when building to generate canonical links, `sitemap.xml`, and `robots.txt`. Serve the generated route files before the SPA fallback.
+
 ## Future integration
 
 Keep account IDs, database access and synchronization in the collection state/repository layer. Add a versioned schema migration before changing stored fields. Prayer-provider integration needs separate evening/following-day requests, method selection, IANA timezone handling, error states and confirmed local timetable guidance.

@@ -133,3 +133,32 @@
   .desert-pages .discover-library-controls { grid-template-columns: minmax(0, 1fr); }
   .discover-category select { flex: 1; }
 }
+.discover-search-examples,
+.discover-topic-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin-block: 0.75rem 1.25rem;
+}
+
+.discover-search-examples button,
+.discover-topic-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.discover-topic-links a {
+  border: 1px solid var(--desert-line);
+  border-radius: 999px;
+  background: var(--desert-paper);
+  color: var(--desert-ink);
+}
+
+.discover-topic-links a:is(:hover, [aria-current="page"]) {
+  border-color: var(--desert-accent);
+  background: var(--desert-linen);
+}
