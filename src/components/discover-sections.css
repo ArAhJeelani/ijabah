@@ -130,11 +130,12 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: inherit;
+  color: var(--desert-ink);
   font: 500 1rem var(--font-body);
   outline: none;
 }
 
+.dua-search-field input:focus-visible { outline: none; }
 .dua-search-field input::placeholder { color: var(--desert-muted); }
 .dua-search-field input::-webkit-search-cancel-button { display: none; }
 .dua-search-field button { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border-radius: .4rem; }

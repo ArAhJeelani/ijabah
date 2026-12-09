@@ -74,7 +74,7 @@ async function inspect(page) {
       if (!(element.getAttribute("aria-label") ?? element.textContent ?? "").trim()) problems.push(`${element.tagName.toLowerCase()} without a name`);
     });
     document.querySelectorAll("main input, main select, main textarea").forEach(element => {
-      if (!element.closest("label") && !element.getAttribute("aria-label")) problems.push(`${element.tagName.toLowerCase()} without a label`);
+      if (!element.labels?.length && !element.getAttribute("aria-label") && !element.getAttribute("aria-labelledby")) problems.push(`${element.tagName.toLowerCase()} without a label`);
     });
     for (const button of document.querySelectorAll("main button, main a[href]")) {
       const box = button.getBoundingClientRect();

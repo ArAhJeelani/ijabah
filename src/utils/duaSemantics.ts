@@ -109,6 +109,7 @@ export function readSemanticModel(buffer: ArrayBuffer): DuaSemanticModel {
   return {
     ...encoder,
     document(dua) {
+      if (dua.personal || !dua.url) return null;
       const text = documentText(dua);
       const indexed = index.get(dua.id);
       return indexed?.fingerprint === documentFingerprint(text) ? indexed.vector : encoder.encode(text);

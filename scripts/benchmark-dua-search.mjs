@@ -1,4 +1,5 @@
 import { readFile, readdir } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import { publishedDuas } from "../src/data/duas.ts";
@@ -13,9 +14,10 @@ const { values: options } = parseArgs({ options: {
 } });
 
 if (options.catalog) {
-  console.log(JSON.stringify(publishedDuas.map(({ id, title, translation, context, reference, url }) => ({
+  const catalog = publishedDuas.map(({ id, title, translation, context, reference, url }) => ({
     id, title, translation, context, reference, url,
-  })), null, 2));
+  }));
+  writeFileSync(process.stdout.fd, JSON.stringify(catalog, null, 2) + "\n");
   process.exit(0);
 }
 

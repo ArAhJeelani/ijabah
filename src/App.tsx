@@ -372,12 +372,12 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
           </button>}
         </div>
         <div className="dua-search-options">
-          {!topic && <label className="discover-category">
-            <span>Category</span>
-            <select value={activeCategory} onChange={(event) => setCategory(event.target.value)}>
+          {!topic && <div className="discover-category">
+            <label htmlFor="dua-search-category">Category</label>
+            <select id="dua-search-category" value={activeCategory} onChange={(event) => setCategory(event.target.value)}>
               {categories.map((option) => <option key={option} value={option}>{option === "All" ? "All categories" : option}</option>)}
             </select>
-          </label>}
+          </div>}
           <label className="checkbox">
             <input type="checkbox" checked={trans} onChange={(e) => setTrans(e.target.checked)} />
             Show transliteration

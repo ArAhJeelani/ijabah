@@ -66,9 +66,10 @@ test("a chapter and verse lookup returns exact citations and bypasses the Englis
 test("private and unsourced cards are excluded even when supplied to the searcher", () => {
   const privateDua = { ...publishedDuas[0], id: "private-example", personal: true, title: "Private only" };
   const withOtherCards = createDuaSearcher([...duas, privateDua]);
+  assert.equal(model.document(privateDua), null);
   assert.deepEqual(withOtherCards("Private only", { mode: "keyword", model }), []);
   const scope = new Set(["knowledge", "private-example", "community-ummah"]);
-  assert.ok(withOtherCards("learning", { model, scope }).every(result => result.dua.id === "knowledge"));
+  assert.deepEqual(withOtherCards("learning", { model, scope }).map(result => result.dua.id), ["knowledge"]);
   assert.deepEqual(withOtherCards("oppression", { model, scope: new Set(["community-ummah"]) }), []);
 });
 

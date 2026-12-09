@@ -4,7 +4,7 @@ import { cosineSimilarity, type DuaSemanticModel } from "./duaSemantics.ts";
 
 export const maximumQueryLength = 320;
 export const semanticFloor = 0.37;
-const fillerWords = new Set("a about after all am an and are as at be been before but by can could do does dont dua duas feel feeling for from get give had has have help how i im in into is it its just look looking me my need of on or our please pray prayer say should so some that the their them there these they this to up us want was we were what when which while who will with would you your".split(" "));
+const fillerWords = new Set("a about after all am an and are as at be been before but by can could do does dont dua duas feel feeling for from get give had has have help how i im in into is it its just look looking me my need of on only or our please pray prayer say should so some that the their them there these they this to up us want was we were what when which while who will with would you your".split(" "));
 const topics = duaTopics.map(topic => ({ name: topic.name, cues: topic.cues.map(normalize) }));
 
 export type SearchMode = "keyword" | "semantic" | "hybrid";
