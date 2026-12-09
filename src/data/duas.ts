@@ -21,7 +21,7 @@ export interface Dua {
   personal?: boolean;
 }
 // Add reviewed entries to this array. Keep each id unique and permanent.
-export const duas: Dua[] = [
+export const publishedDuas: readonly Dua[] = [
   {
     id: "goodness",
     title: "Good in this life & the next",
@@ -64,5 +64,6 @@ export const duas: Dua[] = [
   ...quranDuas,
   ...collectedDuas,
   ...approvedDuas,
-  ummahDua,
 ];
+
+export const duas: Dua[] = [...publishedDuas, ummahDua];
