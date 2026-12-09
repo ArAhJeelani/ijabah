@@ -37,6 +37,7 @@ export function offlineBuild() {
       const icons = await readdir(resolve(outputDirectory, "icons"));
       const paths = [...new Set([
         "index.html", "offline.html", "manifest.webmanifest",
+        "assets/dua-search-potion-v1.bin",
         ...Object.keys(bundle).filter((file) => /\.(js|css)$/.test(file)),
         ...artwork,
         ...profiles.filter((name) => name.endsWith(".jpg")).map((name) => `assets/dua-profiles/${name}`),

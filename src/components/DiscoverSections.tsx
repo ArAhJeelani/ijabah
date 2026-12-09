@@ -29,7 +29,7 @@ export function DiscoverSections() {
 export function DiscoverReflections() {
   return (
     <section className="discover-reflections" aria-labelledby="discover-reflections-heading">
-      <h3 id="discover-reflections-heading">Reflections</h3>
+      <h2 id="discover-reflections-heading">Reflections</h2>
       <div className="discover-reflection-grid">
         <Link className="discover-reflection-card discover-uplifters" to="/discover/uplifters">
           <span><strong>Uplifters</strong><small>Read short reflections</small></span>

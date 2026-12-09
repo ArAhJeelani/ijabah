@@ -45,9 +45,11 @@ function includesWords(text: string, phrase: string) {
 export function createDuaSearcher(library: readonly Dua[]) {
   const entries = library.filter(dua => !dua.personal && dua.url && dua.reference).map(dua => {
     const categories = dua.categories ?? [dua.category];
+    const title = normalize(dua.title);
+    const reference = normalize(dua.reference);
     const headline = normalize([dua.title, dua.prophet, dua.prophetGroup, ...categories, dua.reference].join(" "));
     const text = normalize([dua.arabic, dua.translation, dua.transliteration, dua.context].join(" "));
-    return { dua, categories, headline, text, words: new Set(`${headline} ${text}`.split(" ")) };
+    return { dua, categories, title, reference, headline, text, words: new Set(`${headline} ${text}`.split(" ")) };
   });
   // Cache vectors for this searcher and model. Query text and vectors remain transient.
   const documentVectors = new WeakMap<DuaSemanticModel, Map<string, Float32Array | null>>();
@@ -57,6 +59,7 @@ export function createDuaSearcher(library: readonly Dua[]) {
   }: { mode?: SearchMode; model?: DuaSemanticModel | null; scope?: ReadonlySet<string> } = {}): DuaSearchResult[] {
     const { phrase, terms } = queryParts(query);
     if (!phrase || !terms.length) return [];
+    const verseLookup = /^\d+\s*:\s*\d+$/u.test(query.slice(0, maximumQueryLength).trim());
 
     const matchedTopics = mode === "hybrid" ? topics.filter(topic => topic.cues.some(cue => includesWords(phrase, cue))) : [];
     const semanticTerms = mode !== "keyword" && model ? englishTerms(phrase, terms) : [];
@@ -65,8 +68,9 @@ export function createDuaSearcher(library: readonly Dua[]) {
     if (model && vectors && !documentVectors.has(model)) documentVectors.set(model, vectors);
 
     const results: DuaSearchResult[] = [];
-    for (const { dua, categories, headline, text, words } of entries) {
+    for (const { dua, categories, title, reference, headline, text, words } of entries) {
       if (scope && !scope.has(dua.id)) continue;
+      if (verseLookup && !includesWords(reference, phrase)) continue;
 
       let similarity: number | null = null;
       if (queryVector && model && vectors) {
@@ -79,7 +83,7 @@ export function createDuaSearcher(library: readonly Dua[]) {
       let reason = "Similar meaning in the catalog";
       let theme = 0;
       if (mode !== "semantic") {
-        const exactTitle = includesWords(normalize(dua.title), phrase);
+        const exactTitle = includesWords(title, phrase);
         const exact = exactTitle || includesWords(headline, phrase) || includesWords(text, phrase);
         const hits = terms.filter(term => words.has(term));
         const enoughHits = hits.length >= Math.ceil(terms.length / 2);
@@ -89,10 +93,17 @@ export function createDuaSearcher(library: readonly Dua[]) {
           keyword = (exactTitle ? 40 : exact ? 28 : 0) + Math.min(hitPoints, 20) + (prefix ? 1 : 0);
         }
 
-        const topic = matchedTopics.find(topic => categories.includes(topic.name));
-        if (topic) theme = matchedTopics.length > 1 && topic.name === "Hardship" ? 15 : 24;
+        let topicName: string | undefined;
+        for (const topic of matchedTopics) {
+          if (!categories.includes(topic.name)) continue;
+          const points = (matchedTopics.length > 1 && topic.name === "Hardship" ? 15 : 24)
+            + (topic.name === dua.category ? 4 : 0);
+          if (points <= theme) continue;
+          theme = points;
+          topicName = topic.name;
+        }
         if (exact) reason = "Matches the catalog wording";
-        else if (topic) reason = `${topic.name} matches your search`;
+        else if (topicName) reason = `${topicName} matches your search`;
         else if (keyword) reason = hits.length ? `Matching words: ${hits.slice(0, 3).join(", ")}` : "Matches the start of a catalog word";
       }
 

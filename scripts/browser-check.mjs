@@ -291,6 +291,81 @@ await check("guest offline: the installed PWA opens without a network and record
   await context.close();
 });
 
+const librarySearch = page => page.getByRole("searchbox", { name: "Search du’as by topic, verse, or situation" });
+const resultCards = page => page.locator(".discover-page .dua-card");
+
+await check("Discover search: navigation, source, save, schedule, and filtering", async () => {
+  const { context, page } = await newPage({ ...desktop, reducedMotion: "reduce" }, mock);
+  try {
+    await page.goto(`${base}/today`);
+    const link = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Search du’as" });
+    await link.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.id === "dua-search-input");
+    await page.keyboard.type("20:114");
+    await resultCards(page).getByRole("heading", { name: "A heart open to learning" }).waitFor();
+    expect(await resultCards(page).count() === 1, "the precise verse returned extra cards");
+    const card = resultCards(page).first();
+    expect(await card.getByRole("link", { name: /20:114/ }).getAttribute("href") === "https://quran.com/20/114", "the source changed");
+    await card.getByRole("button", { name: "Add to My Du’as" }).click();
+    await card.getByRole("button", { name: "Saved · remove" }).waitFor();
+    await card.getByRole("button", { name: "Schedule du’a" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /Save schedule/ }).click();
+    await card.getByText("Scheduled", { exact: true }).waitFor();
+
+    await page.getByLabel("Category", { exact: true }).selectOption("Family");
+    await page.getByRole("heading", { name: "No matching du’as" }).waitFor();
+    await page.getByRole("button", { name: "Search all categories" }).click();
+    await card.getByRole("heading", { name: "A heart open to learning" }).waitFor();
+    expect(await librarySearch(page).inputValue() === "20:114", "changing filters lost the search");
+  } finally {
+    await context.close();
+  }
+});
+
+await check("Discover search: mobile suggestions and keyword fallback during a failed model load", async () => {
+  const { context, page } = await newPage({ ...phone, reducedMotion: "reduce" }, mock);
+  try {
+    let failModel;
+    const modelResponse = new Promise(resolve => { failModel = resolve; });
+    await page.route("**/assets/dua-search-potion-v1.bin", async route => { await modelResponse; await route.abort(); });
+    await page.goto(`${base}/discover`);
+    await page.getByRole("button", { name: "I’m worried about my exams" }).click();
+    await resultCards(page).first().getByRole("heading", { name: "A heart open to learning" }).waitFor();
+    await page.getByText(/Checking related meanings/).waitFor();
+    expect((await inspect(page)).every(problem => !problem.includes("overflows") && !problem.includes("sideways")), "search laid out wider than the phone");
+    await page.screenshot({ path: `${out}/discover-search-mobile.png` });
+    failModel();
+    await page.getByText(/Showing word and topic matches/).waitFor();
+    await librarySearch(page).press("Escape");
+    expect(await librarySearch(page).inputValue() === "", "Escape did not clear the search");
+    await librarySearch(page).fill("chocolate cake recipe");
+    await page.getByRole("heading", { name: "No matching du’as" }).waitFor();
+  } finally {
+    await context.close();
+  }
+});
+
+await check("Discover search: installed PWA retrieves related meanings offline on first search", async () => {
+  const context = await browser.newContext({ ...desktop, serviceWorkers: "allow", reducedMotion: "reduce" });
+  try {
+    await mock.attach(context);
+    const page = await context.newPage();
+    await page.goto(`${base}/discover`);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await context.setOffline(true);
+    await page.reload();
+    await librarySearch(page).fill("unburdened by guilt and remorse");
+    await resultCards(page).first().getByText("Similar meaning in the catalog").waitFor({ timeout: 15000 });
+    expect(await resultCards(page).first().getByRole("link").count() > 0, "the offline hit lost its source");
+    await page.screenshot({ path: `${out}/discover-search-offline.png` });
+  } finally {
+    await context.close();
+  }
+});
+
 // 3. Signed-in flows (mocked Supabase) -----------------------------------------------------
 const supabaseConfigured = await (async () => {
   const { context, page } = await newPage(desktop, mock);

@@ -32,7 +32,7 @@
 
 .discover-reflections { margin: 1.5rem 0 2rem; }
 
-.discover-reflections h3 {
+.discover-reflections h2 {
   margin-bottom: 0.65rem;
   font-size: clamp(1.5rem, 3vw, 1.85rem);
 }
@@ -93,36 +93,93 @@
   .discover-reflection-card:hover::before { transform: scale(1.045); }
 }
 
-.desert-pages .discover-library-controls {
+.dua-search-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 0.85rem 1.25rem;
-  margin-top: 0;
+  gap: .85rem;
+  padding: clamp(1rem, 4vw, 2.1rem);
+  margin-block: 1.3rem;
+  border: 1px solid #956345;
+  border-radius: 1rem;
+  background: linear-gradient(125deg, #513023, #332016 75%);
+  color: var(--desert-light);
+  scroll-margin-block-start: 6rem;
 }
 
-.discover-library-controls .search { width: 100%; }
+.dua-search-prompt {
+  font: 600 clamp(1.45rem, 4vw, 2.3rem)/1.15 var(--font-display);
+}
 
-.discover-category {
+.dua-search-field {
+  display: flex;
+  min-height: 3.4rem;
+  align-items: center;
+  gap: .7rem;
+  padding-inline: .85rem .35rem;
+  border: 1px solid #c39978;
+  border-radius: .6rem;
+  background: #fff8ec;
+  color: var(--desert-ink);
+}
+
+.dua-search-field:focus-within { outline: 2px solid var(--desert-gold); outline-offset: 3px; }
+.dua-search-field > svg { flex: none; color: var(--desert-accent); }
+.dua-search-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3.3rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: 500 1rem var(--font-body);
+  outline: none;
+}
+
+.dua-search-field input::placeholder { color: var(--desert-muted); }
+.dua-search-field input::-webkit-search-cancel-button { display: none; }
+.dua-search-field button { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border-radius: .4rem; }
+.dua-search-field button:hover { background: var(--desert-sand); }
+.dua-search-field button:focus-visible { outline-color: var(--desert-accent); }
+
+.dua-search-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem 1.3rem;
+}
+
+.dua-search-panel .discover-category {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  color: var(--desert-ink);
+  min-width: 0;
+  color: inherit;
   font-size: 0.875rem;
 }
 
-.discover-category select {
+.dua-search-panel .discover-category select {
   min-width: 0;
   min-height: 44px;
+  max-width: 100%;
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--desert-line);
   border-radius: 0.4rem;
-  background: var(--desert-paper);
+  background: #68432f;
+  color: var(--desert-light);
 }
 
-@media (max-width: 850px) {
-  .desert-pages .discover-library-controls { grid-template-columns: minmax(0, 1fr) auto; }
-  .discover-library-controls .search { grid-column: 1 / -1; }
+.dua-search-panel :is(button, select, input[type="checkbox"]):focus-visible {
+  outline: 2px solid var(--desert-gold);
+  outline-offset: 3px;
 }
+
+.dua-search-panel .checkbox { min-height: 44px; color: inherit; font-size: .875rem; }
+.dua-search-panel .checkbox input { accent-color: var(--desert-gold); }
+.dua-search-status { margin-block: 1.15rem .8rem; }
+.dua-search-results-heading { font-size: clamp(1.5rem, 3.5vw, 2rem); }
+.dua-search-results-heading + .dua-search-status { margin-block-start: .15rem; }
+.dua-card .dua-search-reason { margin-block: .25rem .6rem; color: var(--desert-accent); font-size: .86rem; }
+.dua-search-empty .button { margin: .8rem .3rem 0; }
 
 @media (max-width: 580px) {
   .discover-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -130,8 +187,8 @@
 }
 
 @media (max-width: 400px) {
-  .desert-pages .discover-library-controls { grid-template-columns: minmax(0, 1fr); }
-  .discover-category select { flex: 1; }
+  .dua-search-panel .discover-category { flex-basis: 100%; }
+  .dua-search-panel .discover-category select { flex: 1; }
 }
 .discover-search-examples,
 .discover-topic-links {
@@ -141,6 +198,17 @@
   gap: 0.35rem 0.6rem;
   margin-block: 0.75rem 1.25rem;
 }
+
+.dua-search-panel .discover-search-examples { margin: 0; }
+
+.dua-search-panel .discover-search-examples button {
+  border: 1px solid #bc916e;
+  border-radius: 999px;
+  color: var(--desert-light);
+  text-align: start;
+}
+
+.dua-search-panel .discover-search-examples button:hover { background: #68432f; }
 
 .discover-search-examples button,
 .discover-topic-links a {

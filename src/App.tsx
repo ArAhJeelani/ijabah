@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -11,9 +11,10 @@ import {
   FolderHeart,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { duas, type Dua } from "./data/duas";
+import { duas, publishedDuas, type Dua } from "./data/duas";
 import { duaTopics, duaTopicPath, libraryMetadata, topicDuas } from "./data/duaTopics";
-import { searchDuas } from "./utils/duaSearch";
+import { canUseSemanticSearch, createDuaSearcher, maximumQueryLength } from "./utils/duaSearch";
+import { loadDuaSemantics, type DuaSemanticModel } from "./utils/duaSemantics";
 import { useCollection } from "./state/Collection";
 import { DuaCard } from "./components/DuaCard";
 import { TahajjudCalculator } from "./components/TahajjudCalculator";
@@ -84,13 +85,15 @@ function Navbar() {
         className={open ? "open" : ""}
         aria-label="Main navigation"
         onClick={(event) => {
-          if (open && (event.target as Element).closest("a")) {
+          const link = (event.target as Element).closest("a");
+          if (open && link) {
             setOpen(false);
-            requestAnimationFrame(() => document.getElementById("content")?.focus({ preventScroll: true }));
+            if (link.hash !== "#dua-search") requestAnimationFrame(() => document.getElementById("content")?.focus({ preventScroll: true }));
           }
         }}
       >
         <NavLink to="/discover" className={({ isActive }) => isActive || location.pathname === "/today" ? "active" : undefined}>Discover</NavLink>
+        <Link to="/discover#dua-search" aria-label="Search du’as">Search</Link>
         <NavLink to="/my-duas">
           My Du’as <span id="saved-dua-count" className="count">
             {c.items.length}
@@ -163,15 +166,18 @@ function Heading({
   eyebrow,
   title,
   text,
+  primary = false,
 }: {
   eyebrow: string;
   title: string;
   text?: string;
+  primary?: boolean;
 }) {
+  const Title = primary ? "h1" : "h2";
   return (
     <div className="section-heading">
       <span className="eyebrow">{eyebrow}</span>
-      <h2>{title}</h2>
+      <Title>{title}</Title>
       {text && <p>{text}</p>}
     </div>
   );
@@ -270,12 +276,18 @@ function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
     </main>
   );
 }
+const searchPublishedDuas = createDuaSearcher(publishedDuas);
+const searchExamples = ["I’m worried about my exams", "I need patience", "Make du’a for my parents"];
+
 function Discover({ prophetic = false }: { prophetic?: boolean }) {
   const { topicSlug } = useParams();
   const topic = duaTopics.find(item => item.slug === topicSlug);
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [trans, setTrans] = useState(false);
+  const [model, setModel] = useState<DuaSemanticModel | null>();
+  const { hash, key: navigationKey } = useLocation();
+  const searchInput = useRef<HTMLInputElement>(null);
   const category = params.get("category") || "All";
   const collection = useCollection();
   const selected = collectionDate(params.get("date"));
@@ -283,12 +295,32 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
   const count = collection.dayCount(day);
   const calendarDay = params.has("date") ? day : undefined;
   const library = topic ? topicDuas(duas, topic) : prophetic ? duas.filter((dua) => dua.prophet) : duas;
-  const categories = ["All", ...new Set(library.flatMap((d) => d.categories ?? [d.category]))];
+  const categories = ["All", ...new Set(library.filter(dua => dua.url).flatMap((d) => d.categories ?? [d.category]))];
   const activeCategory = !topic && categories.includes(category) ? category : "All";
-  const found = searchDuas(library.filter(d =>
-    activeCategory === "All" || (d.categories ?? [d.category]).includes(activeCategory),
-  ), query);
+  const scoped = library.filter(dua => activeCategory === "All" || (dua.categories ?? [dua.category]).includes(activeCategory));
   const searching = Boolean(query.trim());
+  const needsModel = canUseSemanticSearch(query);
+  const semanticLoading = needsModel && model === undefined;
+  const scope = useMemo(() => new Set((topic ? topicDuas(publishedDuas, topic) : publishedDuas)
+    .filter(dua => (!prophetic || dua.prophet) && (activeCategory === "All" || (dua.categories ?? [dua.category]).includes(activeCategory)))
+    .map(dua => dua.id)), [activeCategory, prophetic, topic]);
+  const results = useMemo(() => searching ? searchPublishedDuas(query, { model, scope }) : [], [query, model, scope, searching]);
+  const countFound = searching ? results.length : scoped.length;
+
+  useEffect(() => {
+    if (!needsModel || model !== undefined) return;
+    let active = true;
+    loadDuaSemantics().then(
+      value => { if (active) setModel(value); },
+      () => { if (active) setModel(null); },
+    );
+    return () => { active = false; };
+  }, [model, needsModel]);
+
+  useEffect(() => {
+    if (hash !== "#dua-search") return;
+    searchInput.current?.focus();
+  }, [hash, navigationKey]);
 
   function setCategory(value: string) {
     const next = new URLSearchParams(params);
@@ -298,7 +330,7 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
   }
 
   const groups = new Map<string, Dua[]>();
-  for (const dua of found) {
+  for (const dua of searching ? [] : scoped) {
     const prophet = dua.prophetGroup ?? dua.prophet ?? "";
     const entries = groups.get(prophet);
     if (entries) entries.push(dua);
@@ -316,40 +348,50 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
         eyebrow="THE DU’A LIBRARY"
         title={topic?.title ?? (prophetic ? "Prophetic Du’as" : "Discover du’as")}
         text={topic?.description ?? (prophetic ? "Read and save supplications from the lives of the prophets in the Qur’an." : undefined)}
+        primary
       />
-      <DiscoverSections />
-      <div className="library-controls discover-library-controls">
-        <label className="search">
-          <Search size={19} />
+      <section id="dua-search" className="dua-search-panel" role="search" aria-label="Du’a library">
+        <label className="dua-search-prompt" htmlFor="dua-search-input">What would you like to make du’a for?</label>
+        <div className="dua-search-field">
+          <Search size={21} aria-hidden="true" />
           <input
+            ref={searchInput}
+            id="dua-search-input"
             type="search"
             aria-label="Search du’as by topic, verse, or situation"
-            placeholder={topic ? `Search du’as for ${topic.name.toLowerCase()}…` : "Try “I need help with school”"}
+            placeholder={topic ? `Search du’as for ${topic.name.toLowerCase()}…` : "Try “I’m struggling to make a decision”"}
+            maxLength={maximumQueryLength}
+            autoComplete="off"
+            dir="auto"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }}
           />
-        </label>
-        {!topic && <label className="discover-category">
-          <span>Category</span>
-          <select value={activeCategory} onChange={(event) => setCategory(event.target.value)}>
-            {categories.map((option) => <option key={option} value={option}>{option === "All" ? "All categories" : option}</option>)}
-          </select>
-        </label>}
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={trans}
-            onChange={(e) => setTrans(e.target.checked)}
-          />{" "}
-          Show transliteration
-        </label>
-      </div>
-      {!prophetic && !calendarDay && !searching && activeCategory === "All" && <>
-        {!topic && <div className="discover-search-examples">
-          {["I need help with school", "I’m worried", "A du’a for my parents"].map(example =>
-            <button key={example} type="button" className="underlined" onClick={() => setQuery(example)}>{example}</button>
-          )}
+          {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(""); searchInput.current?.focus(); }}>
+            <X size={19} aria-hidden="true" />
+          </button>}
+        </div>
+        <div className="dua-search-options">
+          {!topic && <label className="discover-category">
+            <span>Category</span>
+            <select value={activeCategory} onChange={(event) => setCategory(event.target.value)}>
+              {categories.map((option) => <option key={option} value={option}>{option === "All" ? "All categories" : option}</option>)}
+            </select>
+          </label>}
+          <label className="checkbox">
+            <input type="checkbox" checked={trans} onChange={(e) => setTrans(e.target.checked)} />
+            Show transliteration
+          </label>
+        </div>
+        {!searching && !topic && !prophetic && <div className="discover-search-examples" aria-label="Suggested searches">
+          {searchExamples.map(example => <button key={example} type="button" onClick={() => {
+            setQuery(example);
+            searchInput.current?.focus();
+          }}>{example}</button>)}
         </div>}
+      </section>
+      {!searching && <DiscoverSections />}
+      {!prophetic && !calendarDay && !searching && activeCategory === "All" && <>
         <nav className="discover-topic-links" aria-label="Browse du’a topics">
           {topic && <Link to="/discover">All du’as</Link>}
           {duaTopics.map(item => <NavLink key={item.slug} to={duaTopicPath(item)}>{item.name}</NavLink>)}
@@ -367,36 +409,31 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
         </Link>
       </div>
       }
-      <p className="small" aria-live="polite">
-        {found.length} {found.length === 1 ? "prayer" : "prayers"}
+      {searching && <h2 className="dua-search-results-heading">Search results</h2>}
+      <p className="small dua-search-status" role="status" aria-atomic="true">
+        {countFound} {countFound === 1 ? "du’a" : "du’as"}{searching && semanticLoading ? " · Checking related meanings…" : ""}
+        {searching && needsModel && model === null ? " · Showing word and topic matches" : ""}
       </p>
       {searching ? <div className="dua-grid">
-        {found.map(dua => <DuaCard key={dua.id} dua={dua} transliteration={trans} day={calendarDay} />)}
+        {results.map(({ dua, reason }) => <DuaCard key={dua.id} dua={dua} transliteration={trans} day={calendarDay} searchReason={reason} />)}
       </div> : <div className="dua-library-groups">
         {orderedGroups.map(([prophet, entries]) => (
           <section className="dua-library-group" key={prophet}>
-            <h3>{prophet ? `Prophet ${prophet}` : "Other du’as"}</h3>
+            <h2>{prophet ? `Prophet ${prophet}` : "Other du’as"}</h2>
             <div className="dua-grid">
               {entries.map(dua => (
-                <DuaCard key={dua.id} dua={dua} transliteration={trans} day={calendarDay} headingLevel={4} />
+                <DuaCard key={dua.id} dua={dua} transliteration={trans} day={calendarDay} />
               ))}
             </div>
           </section>
         ))}
       </div>}
-      {!found.length && (
-        <div className="empty">
-          <h3>No prayers found.</h3>
-          <p>Try another word or category.</p>
-          <button
-            className="button"
-            onClick={() => {
-              setQuery("");
-              setCategory("All");
-            }}
-          >
-            Reset filters
-          </button>
+      {!countFound && !semanticLoading && (
+        <div className="empty dua-search-empty">
+          <h3>No matching du’as</h3>
+          <p>Try a shorter phrase such as “patience,” a different topic, or a source reference such as “20:114.”</p>
+          {activeCategory !== "All" && <button className="button" type="button" onClick={() => setCategory("All")}>Search all categories</button>}
+          {query && <button className="button" type="button" onClick={() => { setQuery(""); searchInput.current?.focus(); }}>Clear search</button>}
         </div>
       )}
       <p className="source-note">
@@ -575,7 +612,7 @@ export default function App() {
     }
   }, [location.pathname]);
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    if (location.hash !== "#dua-search") window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     const path = location.pathname.replace(/\/$/, "") || "/";
     const metadata = libraryMetadata(path);
     document.title =
