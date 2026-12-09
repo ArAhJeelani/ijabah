@@ -30,9 +30,9 @@ node --experimental-strip-types scripts/benchmark-dua-search.mjs --details
 node --experimental-strip-types scripts/benchmark-dua-search.mjs --catalog
 ```
 
-The fixture in [`scripts/dua-search-evaluation.json`](../scripts/dua-search-evaluation.json) contains 36 authored prompts across natural language, paraphrases, lookups, multi-intent, ambiguity, typos, and coverage checks. The expected results still require human review. To label them, copy the fixture and compare each query against the published catalog from `--catalog`. Set each `relevantIds` to all IDs a user would reasonably find helpful. Use an empty array only when you have reviewed the query and found no relevant entry. Leave uncertain judgments as `null`. Fill in `review` with the human reviewer’s `by` name and `date` in `YYYY-MM-DD` format. Run the benchmark with `--judgments <path-to-reviewed-copy.json>`.
+The fixture in [`scripts/dua-search-evaluation.json`](../scripts/dua-search-evaluation.json) contains 36 prompts across natural language, paraphrases, lookups, multi-intent, ambiguity, typos, and coverage checks. The [Phase 9 review guide](search-quality-evaluation.md) documents the current CLI, graded judgments, held-out split, and baseline comparisons.
 
-The benchmark leaves relevance metrics blank until all judgments and the reviewer are present. It reports warm p50 and p95 engine latency for all three modes and estimates gzip byte counts for the built artifacts. It also shows the per-query result IDs with `--details`. These timings exclude browser rendering, network transfer, and first-time PWA installation.
+The benchmark leaves aggregate relevance metrics blank until the selected split is fully reviewed. It reports warm p50 and p95 engine latency for all three modes and estimates gzip byte counts for the built artifacts. With `--details`, it shows each query’s results and any finished relevance measurements. These timings exclude browser rendering, network transfer, and first-time PWA installation.
 
 ### Measured results
 
@@ -74,4 +74,4 @@ The script verifies both SHA-256 hashes and reports catalog embedding time, tota
 
 **When to use pgvector.** A linear scan of 66 vectors is inexpensive and works during a loss of connectivity. Consider a vector index in PostgreSQL if measured corpus size, query volume, update frequency, or database-side access filters make the local scan and distribution of the index impractical. Compare exact scans with HNSW or IVFFlat for latency and recall using human-reviewed queries before changing the architecture. [pgvector documentation](https://github.com/pgvector/pgvector)
 
-**Exercise.** Copy the evaluation fixture and add a prompt that says “I fell behind on my classwork.” Leave its `relevantIds` as `null`. Run the benchmark with `--judgments <your-copy.json> --details`. Add `classwork` to the Knowledge cues, then rerun the same command. Compare the three rankings for your prompt and explain which mode picked up the new cue.
+**Exercise.** Copy the evaluation fixture and add a development prompt that says “I fell behind on my classwork.” Leave its `grades` empty and `review` as `null`. Run the benchmark with `--judgments <your-copy.json> --details`. Add `classwork` to the Knowledge cues, then rerun the same command. Compare the three rankings for your prompt and explain which mode picked up the new cue.

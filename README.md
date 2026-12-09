@@ -38,7 +38,7 @@ Before adding content, verify the Arabic against the linked Qur’an verse or an
 
 ## Library search and indexing
 
-Discover ranks sourced du’as using keywords, topic cues, and local semantic similarity. The installed PWA can search offline. See the [intelligent search guide](docs/intelligent-dua-search.md) for the index, benchmark, and human review workflow. Production builds emit HTML for Discover, Prophetic Du’as, and the topic pages. Set `VITE_SITE_URL` to the final public HTTPS origin when building to generate canonical links, `sitemap.xml`, and `robots.txt`. Serve the generated route files before the SPA fallback.
+Discover ranks sourced du’as using keywords, topic cues, and local semantic similarity. The installed PWA can search offline. The [intelligent search guide](docs/intelligent-dua-search.md) covers the index and the [search evaluation guide](docs/search-quality-evaluation.md) covers review, benchmarking, and the held-out split. Production builds emit HTML for Discover, Prophetic Du’as, and the topic pages. Set `VITE_SITE_URL` to the final public HTTPS origin when building to generate canonical links, `sitemap.xml`, and `robots.txt`. Serve the generated route files before the SPA fallback.
 
 ## Future integration
 

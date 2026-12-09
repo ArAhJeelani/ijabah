@@ -5,7 +5,9 @@ import { duas, publishedDuas } from "../data/duas.ts";
 import { duaTopics, topicDuas } from "../data/duaTopics.ts";
 import { createDuaSearcher, maximumQueryLength, searchDuas } from "./duaSearch.ts";
 import { readSemanticModel, semanticAssetPath } from "./duaSemantics.ts";
-import { checkEvaluation, relevanceMetrics } from "../../scripts/dua-search-metrics.mjs";
+import { checkEvaluation, measureRanking, summarizeRankings, upgradeEvaluation } from "../../scripts/dua-search-metrics.mjs";
+import { finishReview, gradeCards } from "../../scripts/dua-search-review-state.mjs";
+import { openFrozenBaseline } from "../../scripts/dua-search-eval-support.mjs";
 
 const bytes = readFileSync(new URL(`../../public${semanticAssetPath}`, import.meta.url));
 const model = readSemanticModel(Uint8Array.from(bytes).buffer);
@@ -91,16 +93,65 @@ test("the binary asset has usable unit vectors and rejects a truncated file", ()
   assert.throws(() => readSemanticModel(Uint8Array.from(bytes.subarray(0, -1)).buffer));
 });
 
-test("relevance scoring requires human-reviewed labels and uses the specified denominators", () => {
-  const judgments = JSON.parse(readFileSync(new URL("../../scripts/dua-search-evaluation.json", import.meta.url), "utf8"));
-  const gate = checkEvaluation(judgments, new Set(publishedDuas.map(dua => dua.id)));
-  assert.ok(gate.canScore || gate.pending > 0 || !gate.reviewed);
-  assert.equal(checkEvaluation({ ...judgments, review: null }, new Set(publishedDuas.map(dua => dua.id))).canScore, false);
+const reviewer = { by: "Test fixture", date: "2026-01-01" };
+const fixture = JSON.parse(readFileSync(new URL("../../scripts/dua-search-evaluation.json", import.meta.url), "utf8"));
 
-  assert.deepEqual(relevanceMetrics([
-    { id: "demo", relevantIds: ["a", "b"] },
-    { id: "none", relevantIds: [] },
-  ], new Map([["demo", ["c", "a", "b"]], ["none", []]])), {
-    precisionAt5: .2, recallAt5: 1, meanReciprocalRank: .25, noRelevantResultAbstention: 1,
+test("evaluation queries have fixed folds and an unlabeled frozen baseline", async () => {
+  checkEvaluation(fixture, new Set(publishedDuas.map(dua => dua.id)));
+  assert.equal(fixture.queries.filter(query => query.split === "development").length, 24);
+  assert.equal(fixture.queries.filter(query => query.split === "holdout").length, 12);
+  assert.ok((await openFrozenBaseline(fixture.queries)).rankings);
+  const changedQuery = { ...fixture.queries[0], query: "a different prompt" };
+  assert.equal((await openFrozenBaseline([changedQuery])).rankings, null);
+});
+
+test("graded relevance distinguishes result order and handles queries with no relevant cards", () => {
+  const queries = [
+    { id: "ranked", grades: { a: 2, b: 1, c: 0, d: 2 }, review: reviewer },
+    { id: "none", grades: { a: 0, b: 0, c: 0, d: 0 }, review: reviewer },
+  ];
+  const rankings = new Map([["ranked", ["c", "b", "a"]], ["none", []]]);
+  const result = summarizeRankings(queries, rankings, 4);
+  const ideal = 3 + 3 / Math.log2(3) + 1 / Math.log2(4);
+  const observed = 1 / Math.log2(3) + 3 / Math.log2(4);
+  assert.deepEqual(result.relevanceMetrics, {
+    precisionAt5: .2, recallAt5: 2 / 3, meanReciprocalRank: .25, ndcgAt5: observed / ideal, noRelevantResultAbstention: 1,
   });
+  assert.deepEqual(result.coverage, { queriesWithResults: 1, queryRate: .5, distinctCatalogItemsAt5: 3, catalogRateAt5: .75 });
+  assert.deepEqual(measureRanking(queries[0], rankings.get("ranked")!, 4)?.missedRelevantAt5, ["d"]);
+  assert.equal(measureRanking(queries[1], ["c"], 4)?.abstainedWhenNoneRelevant, false);
+  assert.equal(measureRanking(queries[1], [], 4)?.ndcgAt5, null);
+});
+
+test("unfinished profiles never score and incomplete splits emit coverage only", () => {
+  const partial = { id: "partial", grades: { a: 2 }, review: null };
+  const complete = { id: "complete", grades: { a: 2, b: 0 }, review: reviewer };
+  const result = summarizeRankings([partial, complete], new Map([["partial", ["a"]], ["complete", ["a"]]]), 2);
+  assert.equal(measureRanking(partial, ["a"], 2), null);
+  assert.equal(measureRanking({ ...partial, review: reviewer }, ["a"], 2), null);
+  assert.equal(result.relevanceMetrics, null);
+  assert.equal(result.reviewedQueries, 1);
+  assert.equal(result.coverage.queryRate, 1);
+});
+
+test("bulk irrelevance requires an explicit finish after grading the visible pool", () => {
+  const original = { grades: {}, review: null };
+  const ids = new Set(["a", "b", "c", "d"]);
+  const graded = gradeCards(gradeCards(original, ["a"], 1), ["b"], 2);
+  assert.throws(() => finishReview(graded, ids, ["a", "b"], reviewer));
+  assert.throws(() => finishReview(graded, ids, ["a", "b", "c"], reviewer, true));
+  const finished = finishReview(graded, ids, ["a", "b"], reviewer, true);
+  assert.deepEqual(finished, { grades: { a: 1, b: 2, c: 0, d: 0 }, review: reviewer });
+  assert.deepEqual(gradeCards(finished, ["a"], null), { grades: { b: 2, c: 0, d: 0 }, review: null });
+  assert.deepEqual(original.grades, {});
+});
+
+test("legacy binary review imports preserve confirmed labels and leave drafts incomplete", () => {
+  const old = { schemaVersion: 1, review: reviewer, queries: [{ id: "q02", relevantIds: ["a"] }] };
+  const split = new Map([["q02", "holdout"]]);
+  const ids = new Set(["a", "b"]);
+  const migrated = upgradeEvaluation(old, ids, split).queries[0];
+  assert.deepEqual({ ...migrated.grades }, { a: 2, b: 0 });
+  assert.equal(migrated.split, "holdout");
+  assert.deepEqual({ ...upgradeEvaluation({ ...old, review: null }, ids, split).queries[0].grades }, { a: 2 });
 });
