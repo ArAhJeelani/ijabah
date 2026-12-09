@@ -1,6 +1,6 @@
 # Personal du’a routines
 
-Open **Routines** from the main navigation. Select published du’as with the same hybrid search used in Discover, or switch to your personal library. Use the move buttons to set the sequence, preview it, and save. When you have several routines, you can also move a routine up or down in the navigation list. Reminders are optional. A routine can have several reminder times and shares one IANA timezone across them.
+Open **Calendar**, then choose **Routines**. Select published du’as with the same hybrid search used in Discover, or switch to your personal library. Use the move buttons to set the sequence, preview it, and save. When you have several routines, you can also move a routine up or down in the navigation list. Add a reminder from the routine or choose it when scheduling from **Dates**. A routine can have several reminder times and shares one IANA timezone across them.
 
 ## Architecture audit
 
@@ -11,7 +11,7 @@ Open **Routines** from the main navigation. Select published du’as with the sa
 | Organizer account sync | The database revision and mutation-ID protocol still arbitrate concurrent writes. Account-scoped browser checkpoints now preserve the last confirmed revision, pending write, and latest local draft across refreshes. |
 | Calendar and push scheduling | Routine reminders use the existing scheduler UI, recurrence rules, delivery queue, subscription system, and DST conversion. Routine occurrences use the routine timezone and project into the device calendar. |
 | My Journey and Today | Today shows upcoming and paused reading progress. Journey reuses its calendar-day streak calculation and displays explicitly recorded routine sessions alongside the existing du’a moments. |
-| Navigation and PWA | A lazy-loaded Routines route uses the existing service worker and precache. A reminder can deep-link to one routine, including from an installed app. |
+| Navigation and PWA | Calendar hosts the lazy-loaded Routines view and its artwork. Reminder links open the corresponding routine in Calendar, including from an installed app. |
 
 Before this work, account organizer drafts lived in memory, the reader’s position ended with its dialog, and push planning used the account preference timezone for every reminder. There is no account-deletion screen in the current app. Supabase account deletion already cascades to the organizer row, which now contains the routine definitions and completion history.
 
@@ -30,7 +30,7 @@ Deleting a routine removes its future reminders and unfinished session after con
 
 1. Apply [`20261208000100_preserve_organizer_routines.sql`](../supabase/migrations/20261208000100_preserve_organizer_routines.sql) before rolling out the web build. It extends the existing revision trigger so an older client saving its organizer cannot strip the routine extension. The organizer table and its owner-only RLS policies remain the storage boundary.
 2. Redeploy the existing `push-dispatch` Edge Function using the updated shared reminder and dispatcher modules. Its payload contains a generic reminder and a same-origin routine URL. Existing subscriptions, preferences, and the cron schedule are reused.
-3. Serve the new production build with the existing SPA fallback, including `/routines` and `/routines/<id>`. Let the PWA finish updating before editing a routine-enabled guest organizer in an older cached build.
+3. Serve the new production build with the existing SPA fallback, including `/calendar/routines`, `/calendar/routines/<id>`, and the older `/routines` URLs that redirect into Calendar. Let the PWA finish updating before editing a routine-enabled guest organizer in an older cached build.
 4. On a test account, create a routine reminder, enable push notifications in Calendar, and verify a real notification and its deep link on each supported device. Local verification used PGlite and mocked Supabase/Auth/push; live account sync and push delivery require this deployment check.
 
 Account checkpoints use browser storage and require a valid signed-in session to reopen in the app. A remote account deletion cannot erase browser storage on other devices. Clear local site data there if a private account draft was retained. Browser storage limits can prevent an offline write, and the app reports a failed edit when it cannot persist the change.

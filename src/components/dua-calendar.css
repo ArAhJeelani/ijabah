@@ -1,3 +1,57 @@
+.calendar-page {
+  --page-art: url("/assets/calendar-painted-courtyard.jpg");
+}
+
+.calendar-page--routines {
+  --page-art: url("/assets/routines-painted-prayer-room.jpg");
+}
+
+.desert-pages .calendar-page > .section-heading.calendar-heading {
+  margin-bottom: 1.1rem;
+  padding: clamp(1.55rem, 4.5vw, 3.8rem);
+  border-color: #996744;
+  background-image: linear-gradient(95deg, #2c180cdd 5%, #3420148a 52%, #34201415), var(--page-art);
+  background-position: center 56%;
+}
+
+.calendar-heading h1 {
+  margin: 0;
+  font: 600 clamp(2.5rem, 6.5vw, 5.2rem)/1 var(--font-display);
+}
+
+.desert-pages .calendar-page .calendar-heading p {
+  max-width: 32rem;
+  color: #f3dac1;
+}
+
+.calendar-views {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .3rem;
+  margin-bottom: 1.1rem;
+  padding: .3rem;
+  border: 1px solid var(--desert-line);
+  border-radius: .65rem;
+  background: #efdfcc;
+}
+
+.calendar-views a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding-inline: 1.2rem;
+  border-radius: .4rem;
+  color: var(--desert-cocoa);
+  font-weight: 650;
+}
+
+.calendar-views a:hover { background: var(--desert-paper); }
+.calendar-views a[aria-current="page"] { background: var(--desert-cocoa); color: var(--desert-light); }
+.calendar-views a:focus-visible { outline: 2px solid var(--desert-accent); outline-offset: 2px; }
+.calendar-timezone { margin-block: .25rem .9rem; }
+
 .daily-browse-bar,
 .daily-calendar,
 .daily-selection-header {
@@ -49,20 +103,20 @@
   text-align: center;
 }
 
-.daily-month h3,
-.daily-selection-header h3,
+.daily-month h2,
+.daily-selection-header h2,
 .daily-selection-header p {
   margin: 0;
 }
 
-.daily-month h3,
-.daily-selection-header h3 {
+.daily-month h2,
+.daily-selection-header h2 {
   font-family: var(--font-display);
   line-height: 1.15;
 }
 
-.daily-month h3 { font-size: clamp(1.4rem, 3vw, 1.7rem); }
-.daily-selection-header h3 { font-size: clamp(1.5rem, 3vw, 1.9rem); }
+.daily-month h2 { font-size: clamp(1.4rem, 3vw, 1.7rem); }
+.daily-selection-header h2 { font-size: clamp(1.5rem, 3vw, 1.9rem); }
 
 .daily-month button,
 .daily-date {
@@ -135,6 +189,11 @@
 }
 
 @media (max-width: 740px) {
+  .desert-pages .calendar-page > .section-heading.calendar-heading {
+    background-image: linear-gradient(95deg, #2c180cef, #342014a3 80%), var(--page-art);
+    background-position: 66% center;
+  }
+  .calendar-views { display: grid; }
   .daily-layout {
     grid-template-columns: minmax(0, 1fr);
   }

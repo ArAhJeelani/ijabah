@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, matchPath, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowUpRight,
   BookOpen,
@@ -8,6 +8,7 @@ import {
   Moon,
   Search,
   CalendarDays,
+  ListOrdered,
   FolderHeart,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -26,7 +27,7 @@ import { DiscoverReflections, DiscoverSections } from "./components/DiscoverSect
 import { TahajjudEntrance } from "./components/TahajjudEntrance";
 import { TahajjudCollection } from './components/TahajjudCollection';
 import "./components/dua-calendar.css";
-import { collectionDate, dateKey, fullDate } from "./utils/calendar";
+import { collectionDate, dateKey, fullDate, routinePath } from "./utils/calendar";
 import { supabase } from "./state/supabase";
 import { useAuth } from "./state/Auth";
 import { AuthCallback, AuthForm, AccountPage } from "./components/Account";
@@ -89,19 +90,17 @@ function Navbar() {
           const link = (event.target as Element).closest("a");
           if (open && link) {
             setOpen(false);
-            if (link.hash !== "#dua-search") requestAnimationFrame(() => document.getElementById("content")?.focus({ preventScroll: true }));
+            requestAnimationFrame(() => document.getElementById("content")?.focus({ preventScroll: true }));
           }
         }}
       >
         <NavLink to="/discover" className={({ isActive }) => isActive || location.pathname === "/today" ? "active" : undefined}>Discover</NavLink>
-        <Link to="/discover#dua-search" aria-label="Search du’as">Search</Link>
         <NavLink to="/my-duas">
           My Du’as <span id="saved-dua-count" className="count">
             {c.items.length}
             {c.addition && <span key={c.addition.key} className="collection-count-gain" aria-hidden="true">+1</span>}
           </span>
         </NavLink>
-        <NavLink to="/routines">Routines</NavLink>
         <NavLink to="/calendar">Calendar</NavLink>
         <NavLink to="/tahajjud">Tahajjud</NavLink>
         <NavLink to="/about">About</NavLink>
@@ -184,6 +183,32 @@ function Heading({
     </div>
   );
 }
+function CalendarLayout() {
+  const { pathname } = useLocation();
+  const showingRoutines = Boolean(matchPath("/calendar/routines/:id?", pathname));
+
+  return (
+    <main className={`section page calendar-page${showingRoutines ? " calendar-page--routines" : ""}`}>
+      <header className="section-heading calendar-heading">
+        <h1>My Du’a Calendar</h1>
+        <p>Plan your du’as, reminders, and reading routines.</p>
+      </header>
+      <nav className="calendar-views" aria-label="Calendar sections">
+        <NavLink to="/calendar" end><CalendarDays size={18} aria-hidden="true" /> Dates</NavLink>
+        <NavLink to={routinePath()}><ListOrdered size={18} aria-hidden="true" /> Routines</NavLink>
+      </nav>
+      <Outlet />
+    </main>
+  );
+}
+
+function LegacyRoutineRoute() {
+  const { id } = useParams();
+  const { search, hash } = useLocation();
+  // Existing reminder notifications and bookmarks use this route.
+  return <Navigate to={{ pathname: routinePath(id), search, hash }} replace />;
+}
+
 function Home({ onReplayIntro }: { onReplayIntro: () => void }) {
   const c = useCollection();
   const { loading, session } = useAuth();
@@ -352,16 +377,15 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
         text={topic?.description ?? (prophetic ? "Read and save supplications from the lives of the prophets in the Qur’an." : undefined)}
         primary
       />
-      <section id="dua-search" className="dua-search-panel" role="search" aria-label="Du’a library">
-        <label className="dua-search-prompt" htmlFor="dua-search-input">What would you like to make du’a for?</label>
-        <div className="dua-search-field">
+      <div className="discover-toolbar">
+        <div id="dua-search" className="dua-search-field" role="search" aria-label="Du’a library">
           <Search size={21} aria-hidden="true" />
           <input
             ref={searchInput}
             id="dua-search-input"
             type="search"
             aria-label="Search du’as by topic, verse, or situation"
-            placeholder={topic ? `Search du’as for ${topic.name.toLowerCase()}…` : "Try “I’m struggling to make a decision”"}
+            placeholder="Search du’as…"
             maxLength={maximumQueryLength}
             autoComplete="off"
             dir="auto"
@@ -391,7 +415,7 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
             searchInput.current?.focus();
           }}>{example}</button>)}
         </div>}
-      </section>
+      </div>
       {!searching && <DiscoverSections />}
       {!prophetic && !calendarDay && !searching && activeCategory === "All" && <>
         <nav className="discover-topic-links" aria-label="Browse du’a topics">
@@ -411,11 +435,12 @@ function Discover({ prophetic = false }: { prophetic?: boolean }) {
         </Link>
       </div>
       }
-      {searching && <h2 className="dua-search-results-heading">Search results</h2>}
-      <p className="small dua-search-status" role="status" aria-atomic="true">
-        {countFound} {countFound === 1 ? "du’a" : "du’as"}{searching && semanticLoading ? " · Checking related meanings…" : ""}
-        {searching && needsModel && model === null ? " · Showing word and topic matches" : ""}
-      </p>
+      <h2 className="small dua-search-status">
+        <span role="status" aria-atomic="true">
+          {countFound} {countFound === 1 ? "du’a" : "du’as"}{searching && semanticLoading ? " · Checking related meanings…" : ""}
+          {searching && needsModel && model === null ? " · Showing word and topic matches" : ""}
+        </span>
+      </h2>
       {searching ? <div className="dua-grid">
         {results.map(({ dua, reason }) => <DuaCard key={dua.id} dua={dua} transliteration={trans} day={calendarDay} searchReason={reason} />)}
       </div> : <div className="dua-library-groups">
@@ -618,7 +643,7 @@ export default function App() {
     const path = location.pathname.replace(/\/$/, "") || "/";
     const metadata = libraryMetadata(path);
     document.title =
-      (metadata?.title ?? ({
+      (metadata?.title ?? (matchPath("/calendar/routines/:id?", path) ? "Du’a Routines" : ({
         "/discover": "Discover Du’as",
         "/discover/ummah": "The Ummah Corner",
         "/discover/uplifters": "Uplifters",
@@ -627,7 +652,6 @@ export default function App() {
         "/discover/profiles": "Du’a Profiles",
         "/my-duas": "My Du’as",
         "/today": "Today",
-        "/routines": "Du’a Routines",
         "/journey": "My Journey",
         "/discover/azkar": "Azkar",
         "/calendar": "Du’a Calendar",
@@ -635,7 +659,7 @@ export default function App() {
         "/signup": "Create an account",
         "/login": "Sign in",
         "/about": "About Ijabah",
-      }[location.pathname] || "One Dua Away")) + " · Ijabah";
+      }[path] || "One Dua Away"))) + " · Ijabah";
     document.querySelector('meta[name="description"]')?.setAttribute(
       "content", metadata?.description ?? "Discover, collect, and return to meaningful du’as. Ijabah — One Dua Away.",
     );
@@ -706,8 +730,11 @@ export default function App() {
               <Route path="/my-duas" element={<MyDuasPage />} />
               <Route path="/journey" element={<JourneyPage />} />
               <Route path="/today" element={<TodayPage />} />
-              <Route path="/routines/:id?" element={<RoutinesPage />} />
-              <Route path="/calendar" element={<DuaCalendar />} />
+              <Route path="/calendar" element={<CalendarLayout />}>
+                <Route index element={<DuaCalendar />} />
+                <Route path="routines/:id?" element={<RoutinesPage />} />
+              </Route>
+              <Route path="/routines/:id?" element={<LegacyRoutineRoute />} />
               <Route path="/tahajjud" element={<Tahajjud />} />
               <Route path="/forgot-password" element={<AuthForm key="forgot" mode="forgot" />} />
               <Route path="/auth/callback" element={<AuthCallback />} />

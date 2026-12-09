@@ -279,10 +279,6 @@
 .personal-library .collection-toolbar { gap: .85rem; }
 .personal-library .collection-toolbar > div { flex-wrap: wrap; }
 
-.desert-pages .daily-page > .section-heading {
-  margin-bottom: 1rem;
-  padding: clamp(1.15rem, 3.75vw, 2.6rem);
-}
 @media (prefers-reduced-motion: no-preference) {
   .app-view { animation: app-view-in .24s ease-out; }
   @keyframes app-view-in { from { opacity: .72; } to { opacity: 1; } }

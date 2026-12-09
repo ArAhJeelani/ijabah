@@ -22,3 +22,7 @@ export function calendarDate(year: number, month: number, day: number) {
 }
 
 export const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
+
+export function routinePath(id?: string) {
+  return id ? `/calendar/routines/${encodeURIComponent(id)}` : "/calendar/routines";
+}

@@ -294,17 +294,20 @@ await check("guest offline: the installed PWA opens without a network and record
 const librarySearch = page => page.getByRole("searchbox", { name: "Search du’as by topic, verse, or situation" });
 const resultCards = page => page.locator(".discover-page .dua-card");
 
-await check("Discover search: navigation, source, save, schedule, and filtering", async () => {
+await check("Discover search: inline bar, source, save, schedule, and filtering", async () => {
   const { context, page } = await newPage({ ...desktop, reducedMotion: "reduce" }, mock);
   try {
     await page.goto(`${base}/today`);
-    const link = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Search du’as" });
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    expect(await navigation.getByRole("link", { name: "Search du’as" }).count() === 0, "search still has a separate navigation item");
+    const link = navigation.getByRole("link", { name: "Discover", exact: true });
     await link.focus();
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => document.activeElement?.id === "dua-search-input");
+    await librarySearch(page).focus();
     await page.keyboard.type("20:114");
     await resultCards(page).getByRole("heading", { name: "A heart open to learning" }).waitFor();
     expect(await resultCards(page).count() === 1, "the precise verse returned extra cards");
+    expect(await page.getByRole("heading", { name: "Search results", exact: true }).count() === 0, "search still adds a separate results heading");
     const card = resultCards(page).first();
     expect(await card.getByRole("link", { name: /20:114/ }).getAttribute("href") === "https://quran.com/20/114", "the source changed");
     await card.getByRole("button", { name: "Add to My Du’as" }).click();
@@ -372,14 +375,16 @@ await check("Discover search: installed PWA retrieves related meanings offline o
 });
 
 async function buildRoutine(page, name) {
-  await page.goto(`${base}/routines/new`);
+  await page.goto(`${base}/calendar`);
+  await page.getByRole("navigation", { name: "Calendar sections" }).getByRole("link", { name: "Routines" }).click();
+  await page.getByRole("link", { name: "New routine" }).click();
   await page.getByLabel("Routine name").fill(name);
   const search = page.getByRole("searchbox", { name: "Search the published library" });
   await search.fill("20:114");
   await page.getByRole("button", { name: "Add A heart open to learning" }).click();
 }
 
-await check("routines: mobile builder, keyboard reorder, reminders, offline resume, and explicit completion", async () => {
+await check("Calendar routines: mobile builder, date scheduling, offline resume, and completion", async () => {
   const context = await browser.newContext({ ...phone, serviceWorkers: "allow", reducedMotion: "reduce" });
   try {
     await mock.attach(context);
@@ -408,6 +413,17 @@ await check("routines: mobile builder, keyboard reorder, reminders, offline resu
     await dialog.getByRole("button", { name: /Save schedule/ }).click();
     await dialog.waitFor({ state: "hidden" });
     const savedRoutine = page.url();
+    expect(new URL(savedRoutine).pathname.startsWith("/calendar/routines/"), "routine was saved outside Calendar");
+    await page.getByRole("navigation", { name: "Calendar sections" }).getByRole("link", { name: "Dates" }).click();
+    const selected = page.getByRole("region", { name: "Selected day’s schedule" });
+    await selected.getByRole("link", { name: "Morning study", exact: true }).waitFor();
+    await selected.getByRole("button", { name: /Add to date/ }).click();
+    await dialog.getByLabel("Du’a, collection, or routine").selectOption({ label: "Morning study" });
+    await dialog.getByLabel("Time", { exact: true }).fill("21:15");
+    await dialog.getByRole("button", { name: /Save schedule/ }).click();
+    await selected.getByText("21:15", { exact: true }).waitFor();
+    await selected.getByRole("link", { name: "Morning study", exact: true }).first().click();
+    await page.waitForURL(savedRoutine);
     await page.getByRole("button", { name: "Start routine" }).click();
     await dialog.getByRole("heading", { name: "Family time" }).waitFor();
     const next = performance.now();
@@ -422,6 +438,9 @@ await check("routines: mobile builder, keyboard reorder, reminders, offline resu
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await context.setOffline(true);
     await page.reload();
+    await page.getByRole("button", { name: "Resume session" }).waitFor();
+    await page.goto(savedRoutine.replace("/calendar/routines/", "/routines/"));
+    await page.waitForURL(savedRoutine);
     await page.getByRole("button", { name: "Resume session" }).click();
     await dialog.getByRole("heading", { name: "A heart open to learning" }).waitFor();
     await dialog.getByRole("button", { name: "Finish reading" }).click();

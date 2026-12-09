@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 
 const artwork = [
   "assets/brush-paper.svg",
+  "assets/calendar-painted-courtyard.jpg",
   "assets/desert-dua-hero-prayer-mat-1000.jpg",
   "assets/desert-dua-hero-prayer-mat-1672.jpg",
   "assets/desert-dua-hero-textured.jpg",
@@ -17,6 +18,7 @@ const artwork = [
   "assets/journey-prayer-room.jpg",
   "assets/night.webp",
   "assets/painted-canvas-v1.webp",
+  "assets/routines-painted-prayer-room.jpg",
   "assets/sujood.webp",
   "assets/ummah-moonlit-flags.jpg",
   "assets/uplifters-allahs-plan.jpg",

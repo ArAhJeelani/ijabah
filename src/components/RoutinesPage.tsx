@@ -6,6 +6,7 @@ import type { DuaRoutine, ScheduledDua } from '../data/organizer';
 import { useCollection } from '../state/Collection';
 import { deviceTimeZone, localDay } from '../state/journey';
 import { routineLimits, routineProgress, type RoutineDraft, type SessionAction } from '../state/routines';
+import { routinePath } from '../utils/calendar';
 import { canUseSemanticSearch, createDuaSearcher, maximumQueryLength } from '../utils/duaSearch';
 import { loadDuaSemantics, type DuaSemanticModel } from '../utils/duaSemantics';
 import { DuaReader } from './DuaReader';
@@ -31,7 +32,7 @@ export default function RoutinesPage() {
   const routineIndex = routines.findIndex(item=>item.id===routine?.id);
   const creating = id === 'new', editing = params.has('edit');
   const session = sessions.find(s => s.routineId === routine?.id);
-  const route = routine ? `/routines/${routine.id}` : '/routines';
+  const route = routinePath(routine?.id);
   const reminders = routine ? c.managedSchedules.filter(s => s.target.kind === 'routine' && s.target.id === routine.id) : [];
   const reading = !!session && session.phase !== 'paused' && !!routine && !routine.paused && params.has('read');
   const history = routine ? completions.filter(item => item.routineId === routine.id).sort((a,b)=>b.completedAt.localeCompare(a.completedAt)) : [];
@@ -61,23 +62,23 @@ export default function RoutinesPage() {
     const key = c.saveRoutine(draft, creating ? undefined : routine?.id, expected);
     if (!key) return false;
     setError('');
-    navigate(`/routines/${key}${reminder?'?reminder=1':''}`, { replace: creating || editing });
+    navigate(`${routinePath(key)}${reminder?'?reminder=1':''}`, { replace: creating || editing });
     return true;
   }
 
-  return <main className="section routine-page">
+  return <div className="routine-page">
     <header className="routine-page-header">
-      <div><h1>Du’a routines</h1><p>Choose the du’as you want to return to, in your own order and time.</p></div>
-      <Link to="/routines/new" className="routine-primary"><Plus size={17} aria-hidden="true" /> New routine</Link>
+      <h2>Du’a routines</h2>
+      <Link to={routinePath('new')} className="routine-primary"><Plus size={17} aria-hidden="true" /> New routine</Link>
     </header>
     <div className="routine-layout">
       <nav className="routine-list" aria-label="Your routines">
-        {routines.map(r => <Link to={`/routines/${r.id}`} key={r.id} aria-current={r.id===routine?.id && !creating ? 'page' : undefined}>
+        {routines.map(r => <Link to={routinePath(r.id)} key={r.id} aria-current={r.id===routine?.id && !creating ? 'page' : undefined}>
           <strong>{r.name}</strong><span>{r.duaIds.length} {r.duaIds.length===1?'du’a':'du’as'}{r.paused?' · Paused':sessions.some(s=>s.routineId===r.id)?' · In progress':''}</span>
         </Link>)}
       </nav>
       <div className="routine-content">
-        {(creating || (editing && routine)) ? <RoutineBuilder key={routine?.id ?? 'new'} initial={creating?undefined:routine} onSave={updateRoutine} cancel={creating?'/routines':route} />
+        {(creating || (editing && routine)) ? <RoutineBuilder key={routine?.id ?? 'new'} initial={creating?undefined:routine} onSave={updateRoutine} cancel={creating?routinePath():route} />
           : routine ? <>
             <section className="routine-overview" aria-labelledby="routine-name">
               <div className="routine-overview-heading"><div><h2 id="routine-name">{routine.name}</h2>
@@ -96,7 +97,7 @@ export default function RoutinesPage() {
                 }}>{routine.paused?'Resume routine':'Pause routine'}</button>
                 <button type="button" onClick={()=>{
                   const key=c.saveRoutine({...routine,name:`${routine.name.slice(0,routineLimits.name-7)} (copy)`});
-                  if(key){setError('');navigate(`/routines/${key}`);}else setError('The copy could not be saved.');
+                  if(key){setError('');navigate(routinePath(key));}else setError('The copy could not be saved.');
                 }}>Duplicate</button>
                 {routines.length>1&&<><button type="button" disabled={routineIndex===0} onClick={()=>c.moveRoutine(routine.id,-1)}>Move routine up</button>
                   <button type="button" disabled={routineIndex===routines.length-1} onClick={()=>c.moveRoutine(routine.id,1)}>Move routine down</button></>}
@@ -115,7 +116,7 @@ export default function RoutinesPage() {
           </> : <section className="routine-overview routine-empty">
             <h2>{id ? c.cloud?.state === 'loading' ? 'Loading routines…' : 'Routine unavailable' : 'Create your first routine'}</h2>
             <p>{id?'Open your routine list to choose another sequence.':'Start with one du’a or build a sequence from the library and your personal du’as.'}</p>
-            <Link className="routine-secondary" to={id?'/routines':'/routines/new'}>{id?'All routines':'Build a routine'}</Link>
+            <Link className="routine-secondary" to={routinePath(id?undefined:'new')}>{id?'All routines':'Build a routine'}</Link>
           </section>}
       </div>
     </div>
@@ -129,11 +130,11 @@ export default function RoutinesPage() {
       <p>This removes {routine.name}, its reminders, and any unfinished session. Recorded completions stay in My Journey.</p>
       <div className="routine-actions"><button type="button" onClick={()=>setConfirmDelete(false)}>Cancel</button>
         <button type="button" className="routine-primary" onClick={()=>{
-          if(c.deleteRoutine(routine.id)){setConfirmDelete(false);navigate('/routines');}
+          if(c.deleteRoutine(routine.id)){setConfirmDelete(false);navigate(routinePath());}
           else {setConfirmDelete(false);setError('The routine could not be deleted. Check your organizer sync status.');}
         }}>Delete routine</button></div>
     </OrganizerDialog>}
-  </main>;
+  </div>;
 }
 
 function RoutineBuilder({initial,onSave,cancel}:{initial?:DuaRoutine;onSave:(draft:RoutineDraft,expected?:number,reminder?:boolean)=>boolean;cancel:string}){
@@ -237,6 +238,6 @@ export function RoutineJourney({today,hideStreaks}:{today:string;hideStreaks:boo
         <time dateTime={month.month}>{new Date(`${month.month}-01T12:00:00`).toLocaleDateString(undefined,{month:'long',year:'numeric'})}</time> <strong>{month.total}</strong></li>)}</ul></div>
     </div></details>}
     {progress.recent.length>0&&<ul className="routine-history" aria-label="Recorded routine sessions">{progress.recent.slice(0,8).map(item=><li key={item.id}><strong>{item.routineName}</strong><time dateTime={item.day}>{item.day}</time></li>)}</ul>}
-    <Link className="underlined" to="/routines">Open routines</Link>
+    <Link className="underlined" to={routinePath()}>Open routines</Link>
   </section>;
 }

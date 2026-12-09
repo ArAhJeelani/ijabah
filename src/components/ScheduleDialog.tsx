@@ -7,15 +7,16 @@ import {OrganizerDialog} from './OrganizerDialog';
 const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 export function ScheduleDialog({onClose,target,initial,date:initialDate,initialFrequency='once'}:{onClose:()=>void;target?:ScheduleTarget;initial?:ScheduledDua;date?:string;initialFrequency?:Repeat}){
   const c=useCollection();
+  const {routines}=c.data.routineState;
   const [choice,setChoice]=useState<ScheduleTarget|undefined>(initial?.target||target);
   const isRoutine = choice?.kind === 'routine';
-  const zone=(isRoutine ? c.data.routineState.routines.find(r=>r.id===choice.id)?.timeZone : undefined) ?? deviceTimeZone();
+  const zone=(isRoutine ? routines.find(r=>r.id===choice.id)?.timeZone : undefined) ?? deviceTimeZone();
   const today=localDay(Date.now(),zone);
   const [date,setDate]=useState(initial?.date||initialDate||addDays(today,1)),[time,setTime]=useState(initial?.time||'21:00');
   const [frequency,setFrequency]=useState<Repeat>(initial?.recurrence.frequency||initialFrequency),[days,setDays]=useState<number[]>(initial?.recurrence.weekdays||[5]);
   const [note,setNote]=useState(initial?.note||''),[error,setError]=useState('');
   const isProfile = choice?.kind === 'profile';
-  const canSchedule = !!(choice && (isRoutine ? c.data.routineState.routines.some(r=>r.id===choice.id) : c.targetItems(choice).length));
+  const canSchedule = !!(choice && (isRoutine ? routines.some(r=>r.id===choice.id) : c.targetItems(choice).length));
   const optionalStart = isProfile && frequency !== 'once';
   const friday = addDays(today, (5 - new Date(today + 'T12:00:00').getDay() + 7) % 7);
   const presets = [
@@ -29,7 +30,7 @@ export function ScheduleDialog({onClose,target,initial,date:initialDate,initialF
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!choice || !canSchedule) {
-      setError(choice ? unavailable : 'Choose a du’a or a collection with at least one du’a.');
+      setError(choice ? unavailable : 'Choose a du’a, collection, or routine.');
       return;
     }
     const start = optionalStart && !date ? today : date;
@@ -53,7 +54,18 @@ export function ScheduleDialog({onClose,target,initial,date:initialDate,initialF
     onClose();
   }
   return <OrganizerDialog title={initial ? 'Edit schedule' : isProfile ? 'Schedule a du’a profile' : 'Schedule a reminder'} onClose={onClose}><form className="organizer-form" onSubmit={submit}>
-    {target||initial?<p className="schedule-subject">{choice&&c.targetName(choice)}</p>:<label>Du’a or collection<select required value={choice?`${choice.kind}:${choice.id}`:''} onChange={e=>{const [kind,...id]=e.target.value.split(':');setChoice({kind:kind as 'dua'|'collection',id:id.join(':')})}}><option value="">Choose from My Du’as…</option><optgroup label="Saved du’as">{c.items.map(d=><option value={`dua:${d.id}`} key={d.id}>{d.title}</option>)}</optgroup><optgroup label="Collections">{c.data.collections.map(g=><option value={`collection:${g.id}`} key={g.id}>{g.name}</option>)}</optgroup></select></label>}
+    {target||initial?<p className="schedule-subject">{choice&&c.targetName(choice)}</p>:<label>
+      Du’a, collection, or routine
+      <select required value={choice?`${choice.kind}:${choice.id}`:''} onChange={event=>{
+        const [kind,...id]=event.target.value.split(':');
+        setChoice(kind==='dua'||kind==='collection'||kind==='routine'?{kind,id:id.join(':')}:undefined);
+      }}>
+        <option value="">Choose what to schedule…</option>
+        {c.items.length>0&&<optgroup label="Saved du’as">{c.items.map(d=><option value={`dua:${d.id}`} key={d.id}>{d.title}</option>)}</optgroup>}
+        {c.data.collections.length>0&&<optgroup label="Collections">{c.data.collections.map(g=><option value={`collection:${g.id}`} key={g.id}>{g.name}</option>)}</optgroup>}
+        {routines.length>0&&<optgroup label="Routines">{routines.map(routine=><option value={`routine:${routine.id}`} key={routine.id}>{routine.name}{routine.paused?' (paused)':''}</option>)}</optgroup>}
+      </select>
+    </label>}
     <div className="schedule-presets" role="group" aria-label="Quick schedule choices">
       {presets.map(preset=><button key={preset.repeat} type="button"
         aria-pressed={preset.date===date && preset.time===time && preset.repeat===frequency}

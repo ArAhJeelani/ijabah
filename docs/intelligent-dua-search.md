@@ -1,6 +1,6 @@
 # Ijabah intelligent du’a search
 
-Open **Search** from the main navigation or open Discover and describe a situation. Search also accepts Arabic wording, transliteration, and references such as `20:114`. Results show the original source link and a short explanation of the match. The cards use the same Save and Schedule actions as the rest of Discover.
+Open **Discover** and use the search bar below the page heading. Describe a situation or enter Arabic wording, transliteration, or a reference such as `20:114`. Matching du’as appear in the library with their source links, match explanations, and the usual Save and Schedule actions.
 
 ## What changed
 

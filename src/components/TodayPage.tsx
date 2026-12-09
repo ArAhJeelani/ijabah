@@ -14,6 +14,7 @@ import { featuredToday, localClock, scheduleSignals, type Interest, type Recomme
 import { parseTodayPrefs, storeTodayPrefs, todayPrefsKey, withFeatured, type TodayPrefs } from "../state/todayPrefs";
 import { duas, type Dua } from "../data/duas";
 import { duaProfiles } from "../data/duaProfiles";
+import { routinePath } from "../utils/calendar";
 import { nextScheduleTime, occursOn, timeOnCalendarDay } from "../utils/schedules";
 import { SaveDuaButton } from "./DuaCard";
 import { CollectionMembershipDialog } from "./CollectionMembershipDialog";
@@ -381,14 +382,14 @@ function TodayRoutines({today,now,zone}:{today:string;now:Date;zone:string}) {
       if(completed.has(routine.id))labels.push('Recorded today');
       if(routine.paused)labels.push('Paused');
       return <li key={routine.id}>
-        <span><Link to={`/routines/${routine.id}`}>{routine.name}</Link>{labels.length>0&&<small>{labels.join(' · ')}</small>}</span>
+        <span><Link to={routinePath(routine.id)}>{routine.name}</Link>{labels.length>0&&<small>{labels.join(' · ')}</small>}</span>
         {!routine.paused&&<button type="button" className="today-link" onClick={()=>{
-          if(c.startRoutine(routine.id))navigate(`/routines/${routine.id}?read=1`);
+          if(c.startRoutine(routine.id))navigate(`${routinePath(routine.id)}?read=1`);
           else c.announce('The routine could not be saved. Check your organizer sync status.');
         }}>{draftIds.has(routine.id)?'Resume routine':'Start routine'}</button>}
       </li>;
     })}</ul>}
-    <Link className="today-link" to="/routines">All routines <ArrowUpRight size={14} aria-hidden="true"/></Link>
+    <Link className="today-link" to={routinePath()}>All routines <ArrowUpRight size={14} aria-hidden="true"/></Link>
   </section>;
 }
 
