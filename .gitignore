@@ -9,3 +9,4 @@ dist/
 !.env.example
 supabase/.temp/
 test-results/
+scripts/dua-search-judgments.local.json

@@ -1,5 +1,6 @@
 import type { Dua } from "../data/duas.ts";
 import { duaTopics } from "../data/duaTopics.ts";
+import { indexDuaCitations, matchesDuaCitation, parseDuaCitationQuery } from "./duaCitations.ts";
 import { cosineSimilarity, type DuaSemanticModel } from "./duaSemantics.ts";
 
 export const maximumQueryLength = 320;
@@ -24,7 +25,7 @@ function normalize(text: string) {
 }
 
 function queryParts(query: string) {
-  const phrase = normalize(query.slice(0, maximumQueryLength));
+  const phrase = normalize(query);
   const terms = [...new Set(phrase.split(" ").filter(term => term && !fillerWords.has(term)))];
   return { phrase, terms };
 }
@@ -34,7 +35,9 @@ function englishTerms(phrase: string, terms: string[]) {
 }
 
 export function canUseSemanticSearch(query: string) {
-  const { phrase, terms } = queryParts(query);
+  const boundedQuery = query.slice(0, maximumQueryLength);
+  if (parseDuaCitationQuery(boundedQuery)) return false;
+  const { phrase, terms } = queryParts(boundedQuery);
   return englishTerms(phrase, terms).length > 0;
 }
 
@@ -46,10 +49,10 @@ export function createDuaSearcher(library: readonly Dua[]) {
   const entries = library.filter(dua => !dua.personal && dua.url && dua.reference).map(dua => {
     const categories = dua.categories ?? [dua.category];
     const title = normalize(dua.title);
-    const reference = normalize(dua.reference);
+    const citations = indexDuaCitations(dua.reference);
     const headline = normalize([dua.title, dua.prophet, dua.prophetGroup, ...categories, dua.reference].join(" "));
     const text = normalize([dua.arabic, dua.translation, dua.transliteration, dua.context].join(" "));
-    return { dua, categories, title, reference, headline, text, words: new Set(`${headline} ${text}`.split(" ")) };
+    return { dua, categories, title, citations, headline, text, words: new Set(`${headline} ${text}`.split(" ")) };
   });
   // Cache vectors for this searcher and model. Query text and vectors remain transient.
   const documentVectors = new WeakMap<DuaSemanticModel, Map<string, Float32Array | null>>();
@@ -57,9 +60,18 @@ export function createDuaSearcher(library: readonly Dua[]) {
   return function search(query: string, {
     mode = "hybrid", model, scope,
   }: { mode?: SearchMode; model?: DuaSemanticModel | null; scope?: ReadonlySet<string> } = {}): DuaSearchResult[] {
-    const { phrase, terms } = queryParts(query);
+    const boundedQuery = query.slice(0, maximumQueryLength);
+    const citation = parseDuaCitationQuery(boundedQuery);
+    if (citation) {
+      if (mode === "semantic") return [];
+      return entries.filter(entry => (!scope || scope.has(entry.dua.id)) &&
+        entry.citations.some(source => matchesDuaCitation(source, citation)))
+        .map(({ dua }) => ({
+          dua, score: 38, keyword: 38, theme: 0, similarity: null, reason: "Matches the source reference",
+        }));
+    }
+    const { phrase, terms } = queryParts(boundedQuery);
     if (!phrase || !terms.length) return [];
-    const verseLookup = /^\d+\s*:\s*\d+$/u.test(query.slice(0, maximumQueryLength).trim());
 
     const matchedTopics = mode === "hybrid" ? topics.filter(topic => topic.cues.some(cue => includesWords(phrase, cue))) : [];
     const semanticTerms = mode !== "keyword" && model ? englishTerms(phrase, terms) : [];
@@ -68,9 +80,8 @@ export function createDuaSearcher(library: readonly Dua[]) {
     if (model && vectors && !documentVectors.has(model)) documentVectors.set(model, vectors);
 
     const results: DuaSearchResult[] = [];
-    for (const { dua, categories, title, reference, headline, text, words } of entries) {
+    for (const { dua, categories, title, headline, text, words } of entries) {
       if (scope && !scope.has(dua.id)) continue;
-      if (verseLookup && !includesWords(reference, phrase)) continue;
 
       let similarity: number | null = null;
       if (queryVector && model && vectors) {

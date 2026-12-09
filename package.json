@@ -10,6 +10,7 @@
     "diagnostics": "node --experimental-strip-types scripts/diagnostics.mjs",
     "search:review": "node --experimental-strip-types scripts/review-dua-search.mjs",
     "search:benchmark": "node --experimental-strip-types scripts/benchmark-dua-search.mjs",
+    "search:evaluate": "node --experimental-strip-types scripts/evaluate-dua-search.mjs",
     "browser-check": "node scripts/browser-check.mjs"
   },
   "dependencies": {

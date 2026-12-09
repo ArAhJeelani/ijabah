@@ -15,7 +15,7 @@ The model first needs to be downloaded. An installed PWA with its precache popul
 
 ## How ranking works
 
-1. The keyword pass normalizes case, diacritics, and punctuation. It looks for full phrases, term overlap, and prefixes. Title matches carry more weight than hits in body text. Chapter-and-verse syntax restricts results to matching catalog references.
+1. The keyword pass normalizes case, diacritics, and punctuation. It looks for full phrases, term overlap, and prefixes. Title matches carry more weight than hits in body text. Standalone citations such as `Qur'an 20:26` or `Sahih Muslim 2721a` match structured catalog references. A verse can match a published passage that contains it.
 2. The topic pass matches phrases from [`duaTopics.ts`](../src/data/duaTopics.ts) and checks each card’s category tags. A match in a card’s primary category gets four extra points. When several themes match, general Hardship receives fewer points so a specific topic such as Knowledge can lead for a query about exam worry.
 3. The semantic pass encodes the English content words and compares the query vector with each document vector. A cosine of at least `0.37` qualifies for semantic retrieval. The hybrid score adds a bounded bonus for qualifying vectors to the word and topic scores. A result can enter the list on semantic evidence alone. The threshold and weights are initial rules pending human relevance evaluation.
 
@@ -25,16 +25,15 @@ For example, “I’m worried about my exams” triggers Knowledge and Hardship.
 
 ```powershell
 npm.cmd run build
-node --experimental-strip-types scripts/benchmark-dua-search.mjs
-node --experimental-strip-types scripts/benchmark-dua-search.mjs --details
-node --experimental-strip-types scripts/benchmark-dua-search.mjs --catalog
+npm.cmd run search:benchmark -- --details
+npm.cmd run search:benchmark -- --catalog
 ```
 
-The fixture in [`scripts/dua-search-evaluation.json`](../scripts/dua-search-evaluation.json) contains 36 prompts across natural language, paraphrases, lookups, multi-intent, ambiguity, typos, and coverage checks. The [Phase 9 review guide](search-quality-evaluation.md) documents the current CLI, graded judgments, held-out split, and baseline comparisons.
+The fixture in [`scripts/dua-search-evaluation.json`](../scripts/dua-search-evaluation.json) contains 36 prompts across natural language, paraphrases, lookups, multi-intent, ambiguity, typos, and coverage checks. The [Phase 11 evaluation report](search-quality-evaluation.md) has the current baseline, review instructions, and final evaluation protocol.
 
-The benchmark leaves aggregate relevance metrics blank until the selected split is fully reviewed. It reports warm p50 and p95 engine latency for all three modes and estimates gzip byte counts for the built artifacts. With `--details`, it shows each query’s results and any finished relevance measurements. These timings exclude browser rendering, network transfer, and first-time PWA installation.
+The benchmark runs on the 24 development queries and leaves aggregate relevance metrics blank until all 24 are reviewed. It reports warm p50 and p95 engine latency for all three modes and estimates gzip byte counts for the built artifacts. With `--details`, it shows each development query’s results and any finished relevance measurements. These timings exclude browser rendering, network transfer, and first-time PWA installation.
 
-### Measured results
+### Earlier search implementation measurements
 
 Windows ARM64, Node 26.13.1, 66 published entries, 36 queries, and 2,880 timed searches per mode.
 
@@ -74,4 +73,4 @@ The script verifies both SHA-256 hashes and reports catalog embedding time, tota
 
 **When to use pgvector.** A linear scan of 66 vectors is inexpensive and works during a loss of connectivity. Consider a vector index in PostgreSQL if measured corpus size, query volume, update frequency, or database-side access filters make the local scan and distribution of the index impractical. Compare exact scans with HNSW or IVFFlat for latency and recall using human-reviewed queries before changing the architecture. [pgvector documentation](https://github.com/pgvector/pgvector)
 
-**Exercise.** Copy the evaluation fixture and add a development prompt that says “I fell behind on my classwork.” Leave its `grades` empty and `review` as `null`. Run the benchmark with `--judgments <your-copy.json> --details`. Add `classwork` to the Knowledge cues, then rerun the same command. Compare the three rankings for your prompt and explain which mode picked up the new cue.
+**Exercise.** Try “I fell behind on my classwork” in the local Discover search. Predict whether the keyword pass, Knowledge topic cues, or English embeddings would help it. Inspect the displayed match reasons and the development benchmark results for the exam prompts. Record your observations separately from the fixed evaluation queries and human labels.

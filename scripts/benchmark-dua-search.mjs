@@ -1,8 +1,10 @@
-import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
+import {
+  benchmarkRounds, describeEnvironment, describeRetrieval, describeSemanticAsset, latency, measureIndex, measureSearch, roundMs,
+} from "./dua-search-benchmark.mjs";
 import { isReviewed, measureRanking, summarizeRankings } from "./dua-search-metrics.mjs";
 import {
   openEvaluation, openEvaluationSearch, openFrozenBaseline, publishedDuas, searchModes, selectQueries, semanticAssetPath,
@@ -23,44 +25,40 @@ if (options.catalog) {
 }
 
 async function benchmark() {
+  if (options.split !== "development") {
+    throw new Error("The benchmark uses development queries only. Use search:evaluate for the frozen held-out evaluation.");
+  }
   const { data } = await openEvaluation(options.judgments);
   const queries = selectQueries(data, options.split);
-  const [baseline, { file, modelReadAndDecodeMs, rank }, bundle] = await Promise.all([
-    openFrozenBaseline(queries), openEvaluationSearch(), readBundle(),
-  ]);
-  const runs = Object.fromEntries(searchModes.map(mode => [mode, {
-    elapsed: new Map(queries.map(query => [query.id, []])), rankings: new Map(),
-  }]));
-  const warmupRounds = 20;
-  const measuredRounds = 80;
-  for (let round = -warmupRounds; round < measuredRounds; round++) {
-    for (const { id, query } of queries) {
-      for (let position = 0; position < searchModes.length; position++) {
-        const mode = searchModes[(position + Math.abs(round)) % searchModes.length];
-        const started = performance.now();
-        const results = rank(query, mode);
-        const elapsed = performance.now() - started;
-        if (round >= 0) runs[mode].elapsed.get(id).push(elapsed);
-        if (round === 0) runs[mode].rankings.set(id, results.map(result => result.dua.id));
-      }
-    }
-  }
+  const [baseline, bundle] = await Promise.all([openFrozenBaseline(queries), readBundle()]);
+  const { file, model, modelReadAndDecodeMs, indexBuildMs, rank } = await openEvaluationSearch();
+  const runs = measureSearch(rank, queries, benchmarkRounds);
+  const semanticAsset = describeSemanticAsset(file);
 
   const reviewedQueries = queries.filter(query => isReviewed(query, publishedDuas.length)).length;
   return {
-    node: process.version,
-    platform: `${process.platform}-${process.arch}`,
+    environment: describeEnvironment(),
+    retrieval: describeRetrieval(),
+    measurement: {
+      ...benchmarkRounds,
+      clock: "performance.now() around each synchronous rank call",
+      percentiles: "Nearest rank from the pooled warm calls per mode",
+      methodOrder: "Rotated each round",
+    },
     publishedDocuments: publishedDuas.length,
     split: options.split,
     queryCount: queries.length,
     relevance: { reviewedQueries, pendingQueries: queries.length - reviewedQueries },
     baseline: baseline.status,
     semanticAsset: {
-      bytes: file.length,
-      gzipBytes: gzipSync(file).length,
+      ...semanticAsset,
       bytesDeltaFromBaseline: file.length - baseline.file.semanticAssetBytes,
-      sameAssetAsBaseline: createHash("sha256").update(file).digest("hex") === baseline.file.semanticAssetSha256,
+      sameAssetAsBaseline: semanticAsset.sha256 === baseline.file.semanticAssetSha256,
+    },
+    indexSetup: {
       modelReadAndDecodeMs: roundMs(modelReadAndDecodeMs),
+      lexicalIndexBuildMs: roundMs(indexBuildMs),
+      ...measureIndex(model, publishedDuas),
     },
     bundle,
     ...(options.details ? { queries: queries.map(({ id, query, split, group }) => ({ id, query, split, group })) } : {}),
@@ -100,13 +98,6 @@ function difference(after, before) {
   return Object.fromEntries(Object.entries(after).map(([name, value]) => [name,
     value === null || before[name] === null ? null : value - before[name],
   ]));
-}
-
-function roundMs(value) { return Number(value.toFixed(3)); }
-function latency(samples) {
-  const sorted = [...samples].sort((a, b) => a - b);
-  const percentile = fraction => roundMs(sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)]);
-  return { p50: percentile(.5), p95: percentile(.95) };
 }
 
 async function readBundle() {

@@ -361,6 +361,11 @@ await check("Discover search: installed PWA retrieves related meanings offline o
     await resultCards(page).first().getByText("Similar meaning in the catalog").waitFor({ timeout: 15000 });
     expect(await resultCards(page).first().getByRole("link").count() > 0, "the offline hit lost its source");
     await page.screenshot({ path: `${out}/discover-search-offline.png` });
+    await librarySearch(page).fill("Qur’an ٢٠:٢٦");
+    await resultCards(page).first().getByText("Matches the source reference").waitFor();
+    expect(/20:25[–-]28/u.test(await resultCards(page).first().textContent()), "the offline citation lost its verse range");
+    await librarySearch(page).fill("25:28");
+    await page.getByRole("heading", { name: "No matching du’as" }).waitFor();
   } finally {
     await context.close();
   }

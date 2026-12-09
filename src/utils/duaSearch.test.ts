@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { duas, publishedDuas } from "../data/duas.ts";
 import { duaTopics, topicDuas } from "../data/duaTopics.ts";
-import { createDuaSearcher, maximumQueryLength, searchDuas } from "./duaSearch.ts";
+import { canUseSemanticSearch, createDuaSearcher, maximumQueryLength, searchDuas } from "./duaSearch.ts";
 import { readSemanticModel, semanticAssetPath } from "./duaSemantics.ts";
 import { checkEvaluation, measureRanking, summarizeRankings, upgradeEvaluation } from "../../scripts/dua-search-metrics.mjs";
 import { finishReview, gradeCards } from "../../scripts/dua-search-review-state.mjs";
@@ -58,11 +58,60 @@ test("an exam cue can coexist with worry and keeps study as the strongest match"
   assert.equal(search("I want to make dua for my parents", { model })[0].dua.id, "quran-17-24");
 });
 
-test("a chapter and verse lookup returns exact citations and bypasses the English model", () => {
-  const result = search("20:114", { model });
-  assert.deepEqual(result.map(hit => hit.dua.id), ["knowledge"]);
-  assert.equal(result[0].similarity, null);
-  assert.deepEqual(search("20:999", { model }), []);
+test("standalone Qur’an citations use chapter and verse boundaries, ranges, and decimal digits", () => {
+  for (const [query, id] of [
+    ["20:114", "knowledge"],
+    ["Qur’an ٢٠:١١٤", "knowledge"],
+    ["Surah ۲۰:۱۱۴", "knowledge"],
+    ["２０：１１４", "knowledge"],
+    ["20:26", "quran-20-25-28"],
+    ["20:25–28", "quran-20-25-28"],
+  ]) {
+    const result = search(query);
+    assert.deepEqual(result.map(hit => hit.dua.id), [id], query);
+    assert.equal(result[0].similarity, null);
+  }
+  for (const query of ["20:999", "25:28", "155:156", "20:24–26", "20:28–25"]) {
+    assert.deepEqual(search(query, { model }), [], query);
+  }
+});
+
+test("standalone hadith citations require a matching collection, number, and suffix", () => {
+  for (const [query, id] of [
+    ["Sahih al-Bukhari 6306", "hadith-bukhari-6306"],
+    ["Bukhari #٦٣٠٦", "hadith-bukhari-6306"],
+    ["Muslim 2721A", "hadith-muslim-2721a"],
+    ["Ibn Majah 3523", "hadith-ruqyah-evil-eye-envy"],
+    ["Jami‘ at-Tirmidhi 3513", "hadith-laylatul-qadr-afw"],
+  ]) {
+    assert.deepEqual(search(query, { mode: "keyword" }).map(hit => hit.dua.id), [id], query);
+  }
+  for (const query of ["Muslim 2721", "Muslim 6306", "Sahih al-Bukhari 99999"]) {
+    assert.deepEqual(search(query, { model }), [], query);
+  }
+});
+
+test("exact citation lookup respects scope and does not consult the semantic model", () => {
+  const unused = () => assert.fail("The citation lookup should not use the semantic model");
+  const offlineModel = { hasWord: unused, encode: unused, document: unused };
+  for (const query of ["Qur’an 20:114", "Sahih al-Bukhari 6306"]) {
+    assert.equal(canUseSemanticSearch(query), false);
+    assert.equal(search(query, { model: offlineModel }).length, 1);
+    assert.deepEqual(search(query, { mode: "semantic", model: offlineModel }), []);
+    assert.deepEqual(search(query, { model: offlineModel, scope: new Set() }), []);
+  }
+  assert.equal(canUseSemanticSearch("I need help with exams"), true);
+});
+
+test("equal ranking scores preserve catalog order", () => {
+  const tied = { ...publishedDuas[0], title: "Tied search fixture" };
+  const ids = ["second-alphabetically", "first-alphabetically"];
+  const searchTies = createDuaSearcher(ids.map(id => ({ ...tied, id })));
+  for (const mode of ["keyword", "hybrid"] as const) {
+    const results = searchTies(tied.title, { mode });
+    assert.deepEqual(results.map(result => result.dua.id), ids);
+    assert.equal(results[0].score, results[1].score);
+  }
 });
 
 test("private and unsourced cards are excluded even when supplied to the searcher", () => {

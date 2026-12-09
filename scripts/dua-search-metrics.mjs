@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 
 export const evaluationSplits = ["development", "holdout"];
 export const grades = { 0: "irrelevant", 1: "partially relevant", 2: "relevant" };
+export const rankingCutoff = 5;
+export const positiveGrade = 1;
 
 function hasReviewer(review) {
   if (typeof review?.by !== "string" || !review.by.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(review.date ?? "")) return false;
@@ -56,15 +58,20 @@ const average = values => values.length ? values.reduce((sum, value) => sum + va
 const discountedGain = (values) => values.reduce((sum, grade, index) => sum + (2 ** grade - 1) / Math.log2(index + 2), 0);
 
 export function measureRanking(query, rankedIds, catalogSize) {
+  assert.ok(Array.isArray(rankedIds) && new Set(rankedIds).size === rankedIds.length,
+    `Missing ranking or duplicate result IDs for ${query.id}`);
   if (!isReviewed(query, catalogSize)) return null;
-  const top = rankedIds.slice(0, 5);
-  const positive = Object.keys(query.grades).filter(id => query.grades[id] >= 1);
-  const hits = top.filter(id => query.grades[id] >= 1).length;
-  const first = rankedIds.findIndex(id => query.grades[id] >= 1);
-  const idealDcg = discountedGain(Object.values(query.grades).sort((a, b) => b - a).slice(0, 5));
+  assert.ok(rankedIds.every(id => Object.hasOwn(query.grades, id)), `Unknown ranked ID for ${query.id}`);
+  const top = rankedIds.slice(0, rankingCutoff);
+  const isPositive = id => query.grades[id] >= positiveGrade;
+  const positive = Object.keys(query.grades).filter(isPositive);
+  const hits = top.filter(isPositive).length;
+  const first = rankedIds.findIndex(isPositive);
+  const idealDcg = discountedGain(Object.values(query.grades).sort((a, b) => b - a).slice(0, rankingCutoff));
   return {
     relevantCatalogCount: positive.length,
-    precisionAt5: hits / 5,
+    hitsAt5: hits,
+    precisionAt5: hits / rankingCutoff,
     recallAt5: positive.length ? hits / positive.length : null,
     reciprocalRank: first === -1 ? 0 : 1 / (first + 1),
     ndcgAt5: idealDcg ? discountedGain(top.map(id => query.grades[id])) / idealDcg : null,
@@ -79,7 +86,8 @@ export function summarizeRankings(queries, rankings, catalogSize) {
     return { rankedIds, metrics: measureRanking(query, rankedIds, catalogSize) };
   });
   const judged = rows.flatMap(({ metrics }) => metrics ? [metrics] : []);
-  const topFive = new Set(rows.flatMap(({ rankedIds }) => rankedIds.slice(0, 5)));
+  const topFive = new Set(rows.flatMap(({ rankedIds }) => rankedIds.slice(0, rankingCutoff)));
+  const totalHits = judged.reduce((sum, row) => sum + row.hitsAt5, 0);
   const metricMean = name => average(judged.map(row => row[name]).filter(value => value !== null));
   return {
     coverage: {
@@ -90,11 +98,22 @@ export function summarizeRankings(queries, rankings, catalogSize) {
     },
     reviewedQueries: judged.length,
     relevanceMetrics: judged.length === rows.length && rows.length ? {
-      precisionAt5: metricMean("precisionAt5"),
+      precisionAt5: totalHits / (rankingCutoff * judged.length),
       recallAt5: metricMean("recallAt5"),
       meanReciprocalRank: metricMean("reciprocalRank"),
       ndcgAt5: metricMean("ndcgAt5"),
       noRelevantResultAbstention: metricMean("abstainedWhenNoneRelevant"),
     } : null,
+  };
+}
+
+export function comparePrecision(before, after) {
+  if (before === null || after === null) return null;
+  const change = after - before;
+  return {
+    before,
+    after,
+    percentagePointChange: change * 100,
+    relativePercentageChange: before === 0 ? null : change / before * 100,
   };
 }
