@@ -3,8 +3,9 @@ import type {OrganizerData,ScheduledDua,ScheduleTarget} from '../data/organizer.
 import {personalDuaLimits} from '../data/organizer.ts';
 import {validDay} from '../utils/schedules.ts';
 import {resolveProfileItems} from '../data/duaProfiles.ts';
+import {emptyRoutines,readRoutineState} from './routines.ts';
 export const storageKey='ijabah.collection.v1'; // Extend the same store; preserve existing data.
-export const emptyData=():OrganizerData=>({version:2,ids:[],personal:[],days:{},savedAt:{},collections:[],memberships:[],schedules:[],followedProfiles:[]});
+export const emptyData=():OrganizerData=>({version:2,ids:[],personal:[],days:{},savedAt:{},collections:[],memberships:[],schedules:[],followedProfiles:[],routineState:emptyRoutines()});
 
 /*
  * Du'a IDs that this build's catalog does not contain are KEPT, never dropped.
@@ -78,6 +79,7 @@ export function upsertSchedule(schedules: ScheduledDua[], schedule: ScheduledDua
 export function migrateOrganizer(raw:unknown,duas:Dua[]):OrganizerData{
   const data=emptyData();if(!raw||typeof raw!=='object')return data;
   const s=raw as Partial<OrganizerData>;
+  data.routineState=readRoutineState(s.routineState);
   if(Array.isArray(s.followedProfiles))data.followedProfiles=[...new Set(s.followedProfiles.filter(id=>typeof id==='string'&&id.trim()))];
   data.personal=Array.isArray(s.personal)?s.personal.filter(d=>d&&typeof d.id==='string'&&typeof d.title==='string'&&typeof d.translation==='string'&&d.personal===true):[];
   // Known IDs (catalog and this document's personal du'as) are always accepted; any other

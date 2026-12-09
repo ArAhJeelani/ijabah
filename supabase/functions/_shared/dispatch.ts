@@ -100,6 +100,7 @@ export interface Logger { info(message: string, data?: unknown): void; warn(mess
 const silent: Logger = { info() {}, warn() {} };
 
 const iso = (ms: number) => new Date(ms).toISOString();
+const deliveryKey = (schedule: ReminderSchedule) => schedule.target.kind === 'routine' ? `routine:${schedule.target.id}` : schedule.id;
 
 // ---------------------------------------------------------------------------------------
 // 1. Plan
@@ -107,11 +108,16 @@ const iso = (ms: number) => new Date(ms).toISOString();
 export function planFor(recipient: Recipient, now: number, lookbackMs = settings.lookbackMs): PlannedDelivery[] {
   if (!isValidTimeZone(recipient.timeZone)) return [];
   const rows: PlannedDelivery[] = [];
+  const planned = new Set<string>();
   for (const schedule of readSchedules(recipient.organizer)) {
-    for (const occurrence of occurrencesBetween(schedule, recipient.timeZone, now - lookbackMs, now)) {
+    for (const occurrence of occurrencesBetween(schedule, schedule.timeZone ?? recipient.timeZone, now - lookbackMs, now)) {
+      const scheduleId = deliveryKey(schedule);
+      const key = JSON.stringify([scheduleId, occurrence.at]);
+      if (planned.has(key)) continue;
+      planned.add(key);
       const quiet = inQuietHours(occurrence.at, recipient.timeZone, recipient.quietStart, recipient.quietEnd);
       rows.push({
-        ownerId: recipient.ownerId, scheduleId: schedule.id, occurrenceAt: iso(occurrence.at),
+        ownerId: recipient.ownerId, scheduleId, occurrenceAt: iso(occurrence.at),
         status: quiet ? "suppressed" : "pending",
         lastError: quiet ? "Skipped during quiet hours." : undefined,
       });
@@ -133,7 +139,7 @@ function stillDue(schedule: ReminderSchedule | undefined, recipient: Recipient, 
   if (!schedule || schedule.paused || !isValidTimeZone(recipient.timeZone)) return false;
   // Recompute from the CURRENT schedule: if the time, date or repeat rule was edited after
   // planning, this occurrence no longer exists and must not be sent.
-  return occurrencesBetween(schedule, recipient.timeZone, occurrenceAt - 1, occurrenceAt).length === 1;
+  return occurrencesBetween(schedule, schedule.timeZone ?? recipient.timeZone, occurrenceAt - 1, occurrenceAt).length === 1;
 }
 
 export async function deliver(
@@ -152,11 +158,11 @@ export async function deliver(
   let url = "/calendar";
   if (delivery.kind === "reminder") {
     if (!recipient) return finish("cancelled", "Reminders are no longer enabled for this account.");
-    const schedule = readSchedules(recipient.organizer).find(item => item.id === delivery.scheduleId);
-    if (!stillDue(schedule, recipient, occurrenceAt)) return finish("cancelled", "The schedule was removed, paused or changed.");
+    const schedule = readSchedules(recipient.organizer).find(item => deliveryKey(item) === delivery.scheduleId && stillDue(item, recipient, occurrenceAt));
+    if (!schedule) return finish("cancelled", "The schedule was removed, paused or changed.");
     if (now - occurrenceAt > settings.maxLatenessMs) return finish("failed", "Too late to send.");
-    message = reminderMessage(schedule!, recipient.organizer, recipient.showPreviews);
-    url = reminderUrl(wallClock(occurrenceAt, recipient.timeZone).day);
+    message = reminderMessage(schedule, recipient.organizer, recipient.showPreviews);
+    url = schedule.target.kind === 'routine' ? `/routines/${encodeURIComponent(schedule.target.id)}` : reminderUrl(wallClock(occurrenceAt, recipient.timeZone).day);
   }
 
   const subscriptions = await store.subscriptions(delivery.ownerId);

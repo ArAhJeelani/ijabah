@@ -1,19 +1,21 @@
 import {useState,type FormEvent} from 'react';
 import type {Repeat,ScheduledDua,ScheduleTarget} from '../data/organizer';
 import {useCollection} from '../state/Collection';
-import {dateKey} from '../utils/calendar';
 import {addDays,repeatLabels,validDay} from '../utils/schedules';
+import {deviceTimeZone,localDay} from '../state/journey';
 import {OrganizerDialog} from './OrganizerDialog';
 const weekdays=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 export function ScheduleDialog({onClose,target,initial,date:initialDate,initialFrequency='once'}:{onClose:()=>void;target?:ScheduleTarget;initial?:ScheduledDua;date?:string;initialFrequency?:Repeat}){
-  const c=useCollection(),today=dateKey(new Date());
+  const c=useCollection();
   const [choice,setChoice]=useState<ScheduleTarget|undefined>(initial?.target||target);
+  const isRoutine = choice?.kind === 'routine';
+  const zone=(isRoutine ? c.data.routineState.routines.find(r=>r.id===choice.id)?.timeZone : undefined) ?? deviceTimeZone();
+  const today=localDay(Date.now(),zone);
   const [date,setDate]=useState(initial?.date||initialDate||addDays(today,1)),[time,setTime]=useState(initial?.time||'21:00');
   const [frequency,setFrequency]=useState<Repeat>(initial?.recurrence.frequency||initialFrequency),[days,setDays]=useState<number[]>(initial?.recurrence.weekdays||[5]);
   const [note,setNote]=useState(initial?.note||''),[error,setError]=useState('');
-  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const isProfile = choice?.kind === 'profile';
-  const canSchedule = !!(choice && c.targetItems(choice).length);
+  const canSchedule = !!(choice && (isRoutine ? c.data.routineState.routines.some(r=>r.id===choice.id) : c.targetItems(choice).length));
   const optionalStart = isProfile && frequency !== 'once';
   const friday = addDays(today, (5 - new Date(today + 'T12:00:00').getDay() + 7) % 7);
   const presets = [
@@ -23,7 +25,7 @@ export function ScheduleDialog({onClose,target,initial,date:initialDate,initialF
   ] as const;
   const unavailable = isProfile
     ? 'This profile is unavailable for scheduling until it has du’as.'
-    : 'This collection is empty. Add a du’a to it before scheduling.';
+    : isRoutine ? 'This reminder duplicates an existing one, or the routine is unavailable.' : 'This collection is empty. Add a du’a to it before scheduling.';
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!choice || !canSchedule) {
@@ -62,8 +64,8 @@ export function ScheduleDialog({onClose,target,initial,date:initialDate,initialF
     <label>Repeat<select value={frequency} onChange={e=>setFrequency(e.target.value as Repeat)}>{Object.entries(repeatLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     {frequency==='weekdays'&&<fieldset className="weekday-options"><legend>Choose weekdays</legend>{weekdays.map((name,i)=><label key={name}><input type="checkbox" checked={days.includes(i)} onChange={()=>setDays(s=>s.includes(i)?s.filter(n=>n!==i):[...s,i])}/>{name}</label>)}</fieldset>}
     {frequency==='monthly'&&<p className="small">Repeats on day {new Date(date+'T12:00:00').getDate()||'…'} of the month. Months without that date are skipped.</p>}
-    <label>Personal note (optional)<textarea maxLength={1000} rows={3} value={note} onChange={e=>setNote(e.target.value)} placeholder="What would you like to bring to this moment?"/></label>
-    <p className="small">Times follow your device’s timezone ({zone}). Enable notifications in Calendar to receive reminders when Ijabah is closed.</p>
+    {!isRoutine && <label>Personal note (optional)<textarea maxLength={1000} rows={3} value={note} onChange={e=>setNote(e.target.value)} placeholder="What would you like to bring to this moment?"/></label>}
+    <p className="small">Times follow your {isRoutine ? 'routine’s' : 'device’s'} timezone ({zone}). Push reminders require an account and notifications enabled in Calendar.</p>
     {initial&&<p className="small">Editing updates this entire repeating schedule.{initial.paused?' This schedule will remain paused.':''}</p>}
     {choice&&!canSchedule&&<p role="status">{unavailable}</p>}
     {error&&<p role="alert">{error}</p>}<button className="button" type="submit" disabled={!canSchedule}>Save schedule ↗</button>

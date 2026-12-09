@@ -5,9 +5,10 @@ import {useReadingHistory} from './readingHistory';
 import {emptyData} from './organizerStorage';
 import {duas,type Dua} from '../data/duas';
 import {duaProfileTitle, resolveProfileItems} from '../data/duaProfiles';
-import type {OrganizerData,ScheduledDua,ScheduleTarget} from '../data/organizer';
+import type {OrganizerData,RoutineState,ScheduledDua,ScheduleTarget} from '../data/organizer';
 import {deleteCollection,deletePersonalDua,editPersonalDua,moveSavedDua,resolveDuaIds,scheduleTargetAvailable,storageKey,toggleSavedDua,upsertSchedule} from './organizerStorage';
 import {commitOrganizerStorage,readOrganizerStorage,type OrganizerStorageSnapshot} from './organizerBackup';
+import {beginRoutine,moveRoutine,moveRoutineSession,removeRoutine,saveRoutine,saveRoutineSchedule,type RoutineDraft,type SessionAction} from './routines';
 
 const accessStorage=()=>window.localStorage;
 const corruptMessage='Stored Ijabah data could not be read. Open My Du’as → Backup & recovery to download the original data or restore a backup.';
@@ -90,9 +91,13 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
   const visibleId=(id:string)=>library.some(d=>d.id===id);
   const scheduleVisible=({target}:ScheduledDua)=>scheduleTargetAvailable(target,library,duas);
   const profileItems = (id: string) => resolveProfileItems(id, duas);
+  const {routineState}=data;
+  const routineFor=(id:string)=>routineState.routines.find(routine=>routine.id===id);
+  const routineSchedules=routineState.schedules.map(schedule=>({...schedule,timeZone:routineFor(schedule.target.id)?.timeZone}));
   const targetIds = ({kind,id}: ScheduleTarget) => {
     if (kind === 'dua') return [id];
     if (kind === 'profile') return profileItems(id).map(dua => dua.id);
+    if (kind === 'routine') return routineFor(id)?.duaIds ?? [];
     return data.memberships.filter(m => m.collectionId === id).map(m => m.duaId);
   };
   const targetItems = (target: ScheduleTarget) => target.kind === 'profile'
@@ -100,6 +105,32 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
     : resolve(targetIds(target));
   const ensure=(ids:string[],id:string)=>ids.includes(id)?ids:[...ids,id];
   const save=(id:string)=>set(s=>({...s,ids:ensure(s.ids,id),savedAt:{...s.savedAt,[id]:s.savedAt[id]||new Date().toISOString()}}));
+  const changeRoutines=(change:(state:RoutineState)=>RoutineState)=>{
+    if(!owner&&!restoring){
+      const previous=stored.current;
+      if(previous.status!=='ready')return false;
+      const routineState=change(previous.data.routineState);
+      if(routineState===previous.data.routineState)return false;
+      const next={...previous.data,routineState};
+      const result=commitOrganizerStorage(accessStorage,previous.raw,next);
+      if(result.status!=='ready'){
+        setError(result.status==='changed'?changedMessage:unavailableMessage);
+        return false;
+      }
+      stored.current=result;
+      setGuest(next);
+      setError('');
+      return true;
+    }
+    if(change(routineState)===routineState)return false;
+    return set(s=>{
+      const result=change(s.routineState);
+      return result===s.routineState?s:{...s,routineState:result};
+    });
+  };
+  const toggleRoutineSchedule=(id:string,remove=false)=>changeRoutines(state=>({...state,schedules:remove
+    ? state.schedules.filter(s=>s.id!==id)
+    : state.schedules.map(s=>s.id===id?{...s,paused:!s.paused}:s)}));
   const replaceOrganizer=(next:OrganizerData,expectedData:OrganizerData,expectedRecovery:string|null)=>{
     if(data!==expectedData || recoveryRaw!==expectedRecovery){
       return 'Your organizer changed after you opened this preview. Cancel and review the backup again.';
@@ -128,13 +159,14 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
     dayCount:(date:string)=>resolve(data.days[date]??[]).length,
     collectionItems:(id:string)=>resolve(data.memberships.filter(m=>m.collectionId===id).map(m=>m.duaId)),
     targetItems,
-    calendarSchedules:data.schedules.filter(scheduleVisible),
+    calendarSchedules:[...data.schedules.filter(scheduleVisible),...routineSchedules.filter(s=>!routineFor(s.target.id)?.paused)],
     // "Manage all schedules" still lists unavailable profiles (with an explanation), but not
     // schedules for du'as this build cannot show; those stay saved for newer versions.
-    managedSchedules:data.schedules.filter(s=>s.target.kind!=='dua'||scheduleVisible(s)),
+    managedSchedules:[...data.schedules.filter(s=>s.target.kind!=='dua'||scheduleVisible(s)),...routineSchedules],
     targetName:({kind,id}:ScheduleTarget)=>{
       if (kind === 'dua') return library.find(d=>d.id===id)?.title || 'Du’a';
       if (kind === 'profile') return duaProfileTitle(id) || 'Du’a profile';
+      if (kind === 'routine') return routineFor(id)?.name || 'Routine';
       return data.collections.find(g=>g.id===id)?.name || 'Collection';
     },
     schedulesFor:(id:string)=>data.schedules.filter(s=>targetIds(s.target).includes(id)),
@@ -178,13 +210,30 @@ function useCollectionState(owner:string|undefined, restoring:boolean){
     deleteCollection:(id:string)=>set(s=>deleteCollection(s,id)),
     toggleMembership:(collectionId:string,duaId:string)=>set(s=>{const exists=s.memberships.some(m=>m.collectionId===collectionId&&m.duaId===duaId);return {...s,ids:ensure(s.ids,duaId),savedAt:{...s.savedAt,[duaId]:s.savedAt[duaId]||new Date().toISOString()},memberships:exists?s.memberships.filter(m=>m.collectionId!==collectionId||m.duaId!==duaId):[...s.memberships,{collectionId,duaId}]}}),
     saveSchedule:(schedule:ScheduledDua)=>{
+      if(schedule.target.kind==='routine')return changeRoutines(state=>saveRoutineSchedule(state,schedule));
       if (schedule.target.kind === 'profile' && !profileItems(schedule.target.id).length) return false;
       const accepted=set(s=>({...s,schedules:upsertSchedule(s.schedules,schedule,duas),ids:schedule.target.kind==='dua'?ensure(s.ids,schedule.target.id):s.ids,savedAt:schedule.target.kind==='dua'?{...s.savedAt,[schedule.target.id]:s.savedAt[schedule.target.id]||new Date().toISOString()}:s.savedAt}));
       if(accepted && !owner)setNotice('Schedule saved. A gentle invitation to return.');
       return accepted;
     },
-    pauseSchedule:(id:string)=>set(s=>({...s,schedules:s.schedules.map(r=>r.id===id?{...r,paused:!r.paused}:r)})),
-    deleteSchedule:(id:string)=>{set(s=>({...s,schedules:s.schedules.filter(r=>r.id!==id)}));if(!owner)setNotice('Schedule removed.')},
+    pauseSchedule:(id:string)=>routineSchedules.some(s=>s.id===id)?toggleRoutineSchedule(id):set(s=>({...s,schedules:s.schedules.map(r=>r.id===id?{...r,paused:!r.paused}:r)})),
+    deleteSchedule:(id:string)=>{if(routineSchedules.some(s=>s.id===id))toggleRoutineSchedule(id,true);else set(s=>({...s,schedules:s.schedules.filter(r=>r.id!==id)}));if(!owner)setNotice('Schedule removed.')},
+    saveRoutine:(draft:RoutineDraft,id:string=crypto.randomUUID(),expected?:number)=>{
+      const now=new Date().toISOString();
+      return changeRoutines(state=>saveRoutine(state,draft,id,now,expected))?id:null;
+    },
+    deleteRoutine:(id:string)=>changeRoutines(state=>removeRoutine(state,id)),
+    moveRoutine:(id:string,direction:-1|1)=>changeRoutines(state=>moveRoutine(state,id,direction)),
+    startRoutine:(id:string)=>{
+      if(routineFor(id)?.paused)return false;
+      if(routineState.sessions.some(s=>s.routineId===id&&s.phase!=='paused'))return true;
+      const now=new Date().toISOString(),session=crypto.randomUUID();
+      return changeRoutines(state=>beginRoutine(state,id,session,now));
+    },
+    advanceRoutine:(id:string,action:SessionAction)=>{
+      const now=new Date().toISOString();
+      return changeRoutines(state=>moveRoutineSession(state,id,action,now));
+    },
   };
 }
 const Context=createContext<ReturnType<typeof useCollectionState>|null>(null);

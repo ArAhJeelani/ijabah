@@ -132,6 +132,8 @@ export function OrganizerBackupPanel({onRestored}:{onRestored:()=>void}){
           <div><dt>Personal du’as</dt><dd>{preview.next.personal.length}</dd></div>
           <div><dt>Collections</dt><dd>{preview.next.collections.length}</dd></div>
           <div><dt>Schedules</dt><dd>{preview.next.schedules.length}</dd></div>
+          <div><dt>Routines</dt><dd>{preview.next.routineState.routines.length}</dd></div>
+          <div><dt>Routine completions</dt><dd>{preview.next.routineState.completions.length}</dd></div>
         </dl>
       </>:<p>This permanently clears your organizer from this browser. Download the original data first if you want to keep a copy for recovery.</p>}
       <div role="status">{status}</div>

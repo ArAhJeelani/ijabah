@@ -12,9 +12,10 @@ const migrationOwnerKey = "ijabah.organizer.migration-owner";
 const messages = {
   loading: "Loading your saved du’as…",
   saved: "Your du’as are saved to your account.",
+  offline: "Showing your last saved account copy on this device.",
   syncing: "Saving your du’as to your account…",
   "load-error": "We couldn’t load your saved du’as. Please try again.",
-  "write-error": "Changes are still in this tab. Retry syncing or export a backup before closing it.",
+  "write-error": "Changes are saved on this device and will sync when the connection returns.",
   conflict: "Another device changed your organizer. Export your changes before loading the newer account copy.",
 };
 
@@ -83,16 +84,16 @@ function OrganizerStatus({ cloud, offerAllowed }: { cloud: Cloud; offerAllowed: 
 
   return <>
     {(cloud.state !== "saved" || importSucceeded) && <aside className="cloud-organizer" aria-label="Saved du’as">
-    <p role="status">{messages[cloud.state]}</p>
+    <p role="status">{cloud.state === 'write-error' && !cloud.durable ? 'Changes are still in this tab. Export a backup before closing it.' : messages[cloud.state]}</p>
     {cloud.state === "write-error" && <button className="underlined" onClick={cloud.retry}>Retry sync</button>}
-    {(cloud.state === "load-error" || cloud.state === "conflict") && <button className="underlined" onClick={() => {
-      if (!cloud.hasPending || window.confirm("Load the account copy and discard the unsynced changes in this tab?")) cloud.reload();
+    {(cloud.state === "load-error" || cloud.state === "conflict" || cloud.state === "offline") && <button className="underlined" onClick={() => {
+      if (!cloud.hasPending || window.confirm("Load the account copy and discard the unsynced changes on this device?")) cloud.reload();
     }}>{cloud.state === "conflict" ? "Load account copy" : "Retry loading"}</button>}
     {cloud.hasPending && <p><Link to="/my-duas#organizer-backup-heading">Export a recovery backup</Link></p>}
     </aside>}
     {showOffer && <OrganizerDialog title="Bring your du’as with you." onClose={dismiss}>
       <div className="account-migration">
-        <p>Save the du’as, collections, and schedules from this device to your account so you can return to them when you sign in. Your original copy stays here.</p>
+        <p>Save your du’as, collections, schedules, routines, and routine history from this device to your account. Your original copy stays here.</p>
         <div className="account-actions">
           <button className="account-action" type="button" onClick={importGuest}>Save my du’as</button>
           <button className="account-action account-action-secondary" type="button" onClick={dismiss}>Maybe later</button>

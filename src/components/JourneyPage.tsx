@@ -9,7 +9,8 @@ import { useLocalMinute } from "../state/useLocalMinute";
 import { addDays, deviceTimeZone, localDay, reflectionLimit, summarize, type JourneySummary, type Moment, type Reflection } from "../state/journey";
 import { duas } from "../data/duas";
 import { duaProfileTitle } from "../data/duaProfiles";
-import { nextOccurrence } from "../utils/schedules";
+import { nextScheduleTime } from "../utils/schedules";
+import { RoutineJourney } from "./RoutinesPage";
 import "./journey.css";
 
 const dayLabel = (day: string, options: Intl.DateTimeFormatOptions = { weekday: "long", month: "long", day: "numeric" }) =>
@@ -62,7 +63,7 @@ function Journey({ owner, firstName }: { owner?: string; firstName: string }) {
         <p className="journey-date">{dayLabel(today)}</p>
         {!prefs.trackingEnabled ? (
           <div className="journey-today-body">
-            <p>Recording is paused. Your history is kept, and nothing new is recorded.</p>
+            <p>Recording du’a moments is paused. Your history is kept.</p>
             <button type="button" className="button outline" onClick={() => j.setPrefs({ trackingEnabled: true })}>Resume recording</button>
           </div>
         ) : summary.today.length === 0 ? (
@@ -114,6 +115,7 @@ function Journey({ owner, firstName }: { owner?: string; firstName: string }) {
         </section>
       )}
 
+      <RoutineJourney today={today} hideStreaks={prefs.hideStreaks} />
       <UpcomingReminders today={today} now={now} />
       <Reflections j={j} today={today} selected={selected} />
       <Controls j={j} />
@@ -274,16 +276,15 @@ function DayDetail({ j, day, today, moments, tracking }: { j: JourneyApi; day: s
 
 function UpcomingReminders({ today, now }: { today: string; now: Date }) {
   const c = useCollection();
-  const time = now.toTimeString().slice(0, 5);
-  const upcoming = c.data.schedules
-    .filter(schedule => !schedule.paused)
-    .map(schedule => ({ schedule, date: nextOccurrence(schedule, today, time) }))
-    .filter((entry): entry is { schedule: typeof entry.schedule; date: string } => Boolean(entry.date))
-    .sort((a, b) => (a.date + a.schedule.time).localeCompare(b.date + b.schedule.time))
+  const zone=deviceTimeZone();
+  const upcoming = c.calendarSchedules.flatMap(schedule=>{
+    const occurrence=nextScheduleTime(schedule,now.getTime(),zone);
+    return occurrence?[{schedule,...occurrence}]:[];
+  }).sort((a,b)=>a.at-b.at)
     .slice(0, 3);
   const title = ({ kind, id }: { kind: string; id: string }) =>
     kind === "dua" ? (duas.find(dua => dua.id === id) ?? c.data.personal.find(dua => dua.id === id))?.title ?? "A du’a"
-      : kind === "collection" ? c.data.collections.find(collection => collection.id === id)?.name ?? "A collection"
+      : kind === "routine" ? c.targetName({kind,id}) : kind === "collection" ? c.data.collections.find(collection => collection.id === id)?.name ?? "A collection"
         : duaProfileTitle(id) ?? "A du’a profile";
   return (
     <section className="journey-panel" aria-labelledby="journey-reminders">
@@ -292,10 +293,10 @@ function UpcomingReminders({ today, now }: { today: string; now: Date }) {
         <p className="journey-muted">No reminders scheduled. You can schedule any du’a from its card. <Link className="underlined" to="/calendar">Open the calendar</Link></p>
       ) : (
         <ul className="journey-reminders">
-          {upcoming.map(({ schedule, date }) => (
+          {upcoming.map(({ schedule, day:date, time }) => (
             <li key={schedule.id}>
               <strong>{title(schedule.target)}</strong>
-              <span>{date === today ? "Today" : dayLabel(date, { weekday: "short", month: "short", day: "numeric" })} at {schedule.time}</span>
+              <span>{date === today ? "Today" : dayLabel(date, { weekday: "short", month: "short", day: "numeric" })} at {time}</span>
             </li>
           ))}
         </ul>

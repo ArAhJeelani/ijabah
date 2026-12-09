@@ -73,6 +73,10 @@ test('rejects unsupported or missing backup versions and required properties',()
     if(key==='version')continue;
     const data={...backup.data};
     delete data[key];
+    if(key==='routineState'){
+      assert.deepEqual(parseOrganizerBackup(JSON.stringify({...backup,data}),duas).routineState,emptyData().routineState);
+      continue;
+    }
     assert.throws(()=>parseOrganizerBackup(JSON.stringify({...backup,data}),duas),/required section/);
   }
   const data=fixture();

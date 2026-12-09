@@ -191,7 +191,9 @@ export function AccountPage() {
 
   async function signOut() {
     if (cloud?.state === "syncing") return;
-    if (cloud?.hasPending && !window.confirm("Sign out with unsynced changes? Export your organizer from My Du’as first to keep a copy.")) return;
+    if (cloud?.hasPending && !window.confirm(cloud.durable
+      ? "Sign out with unsynced changes? They will be available when you sign back into this account on this device."
+      : "Sign out with unsynced changes? Export your organizer from My Du’as first to keep a copy.")) return;
     setBusy(true);
     setError("");
     try {
@@ -204,7 +206,7 @@ export function AccountPage() {
       ]);
       const { error } = await supabase!.auth.signOut({ scope: "local" });
       if (error) throw error;
-      cloud?.discardRecovery();
+      cloud?.releaseAccount();
       navigate("/login", { replace: true });
     } catch {
       setError("Sign-out could not finish. Try again before leaving this device.");

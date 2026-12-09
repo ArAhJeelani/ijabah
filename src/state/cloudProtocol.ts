@@ -15,6 +15,7 @@ export function decodeCloudPayload(payload: unknown, catalog: Dua[]): OrganizerD
 export function hasOrganizerData(data: OrganizerData) {
   return Boolean(data.ids.length || data.personal.length || data.collections.length ||
     data.memberships.length || data.schedules.length || data.followedProfiles.length ||
+    data.routineState.routines.length || data.routineState.completions.length ||
     Object.values(data.days).some((ids) => ids.length));
 }
 

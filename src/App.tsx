@@ -44,6 +44,7 @@ const UpliftersPage = lazy(() => import("./components/UpliftersPage"));
 const AzkarPage = lazy(() => import("./components/AzkarPage"));
 const JourneyPage = lazy(() => import("./components/JourneyPage"));
 const TodayPage = lazy(() => import("./components/TodayPage"));
+const RoutinesPage = lazy(() => import("./components/RoutinesPage"));
 const Arrival = lazy(() => import("./components/Arrival").then(({ Arrival }) => ({ default: Arrival })));
 
 function Navbar() {
@@ -100,6 +101,7 @@ function Navbar() {
             {c.addition && <span key={c.addition.key} className="collection-count-gain" aria-hidden="true">+1</span>}
           </span>
         </NavLink>
+        <NavLink to="/routines">Routines</NavLink>
         <NavLink to="/calendar">Calendar</NavLink>
         <NavLink to="/tahajjud">Tahajjud</NavLink>
         <NavLink to="/about">About</NavLink>
@@ -625,6 +627,7 @@ export default function App() {
         "/discover/profiles": "Du’a Profiles",
         "/my-duas": "My Du’as",
         "/today": "Today",
+        "/routines": "Du’a Routines",
         "/journey": "My Journey",
         "/discover/azkar": "Azkar",
         "/calendar": "Du’a Calendar",
@@ -703,6 +706,7 @@ export default function App() {
               <Route path="/my-duas" element={<MyDuasPage />} />
               <Route path="/journey" element={<JourneyPage />} />
               <Route path="/today" element={<TodayPage />} />
+              <Route path="/routines/:id?" element={<RoutinesPage />} />
               <Route path="/calendar" element={<DuaCalendar />} />
               <Route path="/tahajjud" element={<Tahajjud />} />
               <Route path="/forgot-password" element={<AuthForm key="forgot" mode="forgot" />} />

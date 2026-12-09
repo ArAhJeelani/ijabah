@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight, ArrowUpRight, BookOpen, CalendarDays, FolderPlus, Plus,
 } from "lucide-react";
@@ -9,12 +9,12 @@ import { profileFirstName } from "../state/authProtocol";
 import { useJourney } from "../state/useJourney";
 import { useLocalMinute } from "../state/useLocalMinute";
 import { useOnline } from "../state/useOnline";
-import { deviceTimeZone, summarize } from "../state/journey";
+import { deviceTimeZone, localDay, summarize } from "../state/journey";
 import { featuredToday, localClock, scheduleSignals, type Interest, type Recommendation } from "../state/personalization";
 import { parseTodayPrefs, storeTodayPrefs, todayPrefsKey, withFeatured, type TodayPrefs } from "../state/todayPrefs";
 import { duas, type Dua } from "../data/duas";
 import { duaProfiles } from "../data/duaProfiles";
-import { occursOn } from "../utils/schedules";
+import { nextScheduleTime, occursOn, timeOnCalendarDay } from "../utils/schedules";
 import { SaveDuaButton } from "./DuaCard";
 import { CollectionMembershipDialog } from "./CollectionMembershipDialog";
 import { ScheduleDialog } from "./ScheduleDialog";
@@ -105,7 +105,7 @@ function Today({ owner, firstName }: { owner?: string; firstName: string }) {
     .map(profile => ({ label: profile.title, categories: profile.categories, duaIds: profile.duaIds })), [c.data.followedProfiles]);
 
   const { targetItems } = c;
-  const schedules = c.calendarSchedules;
+  const schedules = c.calendarSchedules.filter(schedule=>schedule.target.kind!=='routine');
   const signals = useMemo(
     () => scheduleSignals(schedules, schedule => targetItems(schedule.target).map(dua => dua.id), today, time),
     // targetItems is rebuilt every render but only reads c.data, which the schedules come from,
@@ -167,6 +167,7 @@ function Today({ owner, firstName }: { owner?: string; firstName: string }) {
         <aside className="today-sidebar" aria-labelledby="today-activity-title">
           <h2 id="today-activity-title">Today’s activity</h2>
           <TodayReminders today={today} time={time} featured={shown?.dua} />
+          <TodayRoutines today={today} now={now} zone={zone} />
           <TodayJourney j={j} summary={summary} today={today} />
           <TodaySaved />
         </aside>
@@ -316,7 +317,7 @@ function TodayReminders({ today, time, featured }: { today: string; time: string
   const [reading, setReading] = useState<Dua[] | null>(null);
   const [scheduling, setScheduling] = useState(false);
   const list = c.calendarSchedules
-    .filter(schedule => occursOn(schedule, today))
+    .filter(schedule => schedule.target.kind!=='routine' && occursOn(schedule, today))
     .map(schedule => ({ schedule, items: c.targetItems(schedule.target) }))
     .filter(entry => entry.items.length > 0)
     .sort((a, b) => a.schedule.time.localeCompare(b.schedule.time));
@@ -348,6 +349,47 @@ function TodayReminders({ today, time, featured }: { today: string; time: string
       {scheduling && featured && <ScheduleDialog target={{ kind: "dua", id: featured.id }} date={today} onClose={() => setScheduling(false)} />}
     </section>
   );
+}
+
+function TodayRoutines({today,now,zone}:{today:string;now:Date;zone:string}) {
+  const c=useCollection(),navigate=useNavigate();
+  const {routines,sessions,completions}=c.data.routineState;
+  if(!routines.length)return null;
+  const reminders=c.calendarSchedules.filter(schedule=>schedule.target.kind==='routine');
+  const times=new Map<string,Set<string>>();
+  for(const reminder of reminders){
+    const time=timeOnCalendarDay(reminder,today,zone);
+    if(time){
+      const routineTimes=times.get(reminder.target.id)??new Set<string>();
+      routineTimes.add(time);
+      times.set(reminder.target.id,routineTimes);
+    }
+  }
+  const next=reminders.flatMap(reminder=>{
+    const occurrence=nextScheduleTime(reminder,now.getTime(),zone);
+    return occurrence?[{...occurrence,id:reminder.target.id}]:[];
+  }).sort((a,b)=>a.at-b.at)[0];
+  const completed=new Set(completions.filter(record=>localDay(record.completedAt,zone)===today).map(record=>record.routineId));
+  const draftIds=new Set(sessions.map(session=>session.routineId));
+  const relevant=routines.filter(routine=>times.has(routine.id)||draftIds.has(routine.id)||completed.has(routine.id)||next?.id===routine.id);
+  const display=relevant.length?relevant:routines.filter(routine=>!routine.paused).slice(0,1);
+  return <section className="today-subsection" aria-labelledby="today-routines-title">
+    <h3 id="today-routines-title">Routines</h3>
+    {next&&<p className="small">Next reminder {next.day===today?'today':longDate(next.day)} at {clockLabel(next.time)}</p>}
+    {display.length>0 && <ul className="today-reminders">{display.map(routine=>{
+      const labels=[...(times.get(routine.id)??[])].sort().map(clockLabel);
+      if(completed.has(routine.id))labels.push('Recorded today');
+      if(routine.paused)labels.push('Paused');
+      return <li key={routine.id}>
+        <span><Link to={`/routines/${routine.id}`}>{routine.name}</Link>{labels.length>0&&<small>{labels.join(' · ')}</small>}</span>
+        {!routine.paused&&<button type="button" className="today-link" onClick={()=>{
+          if(c.startRoutine(routine.id))navigate(`/routines/${routine.id}?read=1`);
+          else c.announce('The routine could not be saved. Check your organizer sync status.');
+        }}>{draftIds.has(routine.id)?'Resume routine':'Start routine'}</button>}
+      </li>;
+    })}</ul>}
+    <Link className="today-link" to="/routines">All routines <ArrowUpRight size={14} aria-hidden="true"/></Link>
+  </section>;
 }
 
 function TodaySaved() {

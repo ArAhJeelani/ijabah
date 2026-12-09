@@ -19,6 +19,7 @@ export interface ReminderSchedule {
   paused: boolean;
   note: string;
   target: { kind: string; id: string };
+  timeZone?: string;
 }
 
 export interface Occurrence {
@@ -196,9 +197,19 @@ const shortText = (value: unknown, max: number) =>
 
 export function readSchedules(organizer: unknown): ReminderSchedule[] {
   if (!record(organizer) || !Array.isArray(organizer.schedules)) return [];
+  const extension = record(organizer.routineState) ? organizer.routineState : {};
+  const routines = new Map<string, { timeZone: string; paused: boolean }>();
+  if (Array.isArray(extension.routines)) for (const routine of extension.routines) {
+    if (record(routine) && typeof routine.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(routine.id) &&
+      isValidTimeZone(routine.timeZone) && typeof routine.paused === 'boolean') routines.set(routine.id, { timeZone: routine.timeZone, paused: routine.paused });
+  }
   const seen = new Set<string>();
   const schedules: ReminderSchedule[] = [];
-  for (const item of organizer.schedules) {
+  const entries = [
+    ...organizer.schedules.map(item => ({ item, routineSchedule: false })),
+    ...(Array.isArray(extension.schedules) ? extension.schedules.map(item => ({ item, routineSchedule: true })) : []),
+  ];
+  for (const { item, routineSchedule } of entries) {
     if (!record(item) || !shortText(item.id, 128) || seen.has(item.id as string)) continue;
     const recurrence = item.recurrence, target = item.target;
     if (!validDay(item.date) || !validTime(item.time) || !record(recurrence) || !record(target)) continue;
@@ -206,12 +217,15 @@ export function readSchedules(organizer: unknown): ReminderSchedule[] {
     const weekdays = Array.isArray(recurrence.weekdays) ? recurrence.weekdays : [];
     if (!weekdays.every(n => Number.isInteger(n) && n >= 0 && n <= 6)) continue;
     if (typeof item.paused !== "boolean" || !shortText(target.kind, 32) || !shortText(target.id, 256)) continue;
+    const routine = target.kind === 'routine' ? routines.get(target.id as string) : undefined;
+    if (routineSchedule ? !routine : target.kind === 'routine') continue;
     seen.add(item.id as string);
     schedules.push({
       id: item.id as string, date: item.date, time: item.time,
       frequency: recurrence.frequency as Frequency, weekdays: weekdays as number[],
-      paused: item.paused, note: typeof item.note === "string" ? item.note : "",
+      paused: item.paused || !!routine?.paused, note: typeof item.note === "string" ? item.note : "",
       target: { kind: target.kind as string, id: target.id as string },
+      ...(routine ? { timeZone: routine.timeZone } : {}),
     });
   }
   return schedules;
@@ -236,7 +250,7 @@ function clean(value: unknown, max: number) {
 
 /** Only details stored in the organizer can be shown; the public catalog text is not on the server. */
 export function reminderMessage(schedule: ReminderSchedule, organizer: unknown, showPreviews: boolean) {
-  if (!showPreviews) return genericReminder;
+  if (!showPreviews || schedule.target.kind === 'routine') return genericReminder;
   const data = record(organizer) ? organizer : {};
   const list = (key: string) => (Array.isArray(data[key]) ? data[key] as unknown[] : []).filter(record);
   let subject = "";

@@ -111,6 +111,24 @@ function setup(now = nine, devices = 1) {
   return { clock, store };
 }
 
+test("overlapping routine reminders share one delivery, use the routine zone and open a private generic route", async () => {
+  const { clock, store } = setup(nine);
+  const recipient = store.people.get(alice)!;
+  const reminder = { id: "overlap1", target: {kind:"routine", id:"morning"}, date:"2026-12-01", time:"02:00",
+    recurrence:{frequency:"daily", weekdays:[]}, note:"private note", paused:false };
+  recipient.showPreviews = true;
+  recipient.organizer = organizer({ schedules:[], routineState: {
+    routines:[{id:"morning", name:"Private routine", timeZone:"UTC", paused:false}],
+    schedules:[reminder,{...reminder,id:"overlap2"}],
+  } });
+  const push = new MockPush();
+  await dispatch(store, push, clock.now);
+  assert.equal(push.sent.length,1);
+  assert.equal(push.sent[0].payload.url,"/routines/morning");
+  assert.equal(push.sent[0].payload.body,"A moment set aside for your du’a.");
+  assert.deepEqual(store.status("routine:morning"),["accepted"]);
+});
+
 test("a due reminder is sent once per device, even when runs repeat or overlap", async () => {
   const { clock, store } = setup(nine, 2);
   const push = new MockPush();

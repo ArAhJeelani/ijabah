@@ -1,13 +1,14 @@
 .skip-link {
   position: fixed;
-  top: -100px;
+  top: 10px;
   left: 10px;
   background: #f5efe4;
   padding: 12px;
   z-index: 100;
+  clip-path: inset(50%);
 }
 .skip-link:focus {
-  top: 10px;
+  clip-path: none;
 }
 .storage-warning {
   padding: 14px;

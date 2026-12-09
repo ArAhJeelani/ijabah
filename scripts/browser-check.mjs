@@ -366,6 +366,82 @@ await check("Discover search: installed PWA retrieves related meanings offline o
   }
 });
 
+async function buildRoutine(page, name) {
+  await page.goto(`${base}/routines/new`);
+  await page.getByLabel("Routine name").fill(name);
+  const search = page.getByRole("searchbox", { name: "Search the published library" });
+  await search.fill("20:114");
+  await page.getByRole("button", { name: "Add A heart open to learning" }).click();
+}
+
+await check("routines: mobile builder, keyboard reorder, reminders, offline resume, and explicit completion", async () => {
+  const context = await browser.newContext({ ...phone, serviceWorkers: "allow", reducedMotion: "reduce" });
+  try {
+    await mock.attach(context);
+    const page = await context.newPage();
+    await page.goto(`${base}/my-duas`);
+    await page.getByRole("button", { name: "A prayer in your own words" }).click();
+    await page.getByLabel("Title", { exact: true }).fill("Family time");
+    await page.getByLabel("Your prayer", { exact: true }).fill("Personal test wording.");
+    await page.getByRole("button", { name: "Add personal prayer" }).click();
+    await buildRoutine(page, "Morning study");
+    await page.getByRole("button", { name: "Personal", exact: true }).click();
+    await page.getByRole("button", { name: "Add Family time" }).click();
+    await page.getByRole("button", { name: "Move Family time up" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByText("Family time moved to position 1.").waitFor();
+    const layout = await inspect(page);
+    expect(layout.every(problem => !problem.includes("sideways") && !problem.includes("overflows")), layout.join("; "));
+    await page.screenshot({ path: `${out}/routines-mobile-builder.png`, fullPage: true });
+    await page.getByRole("button", { name: "Preview routine" }).click();
+    const save = performance.now();
+    await page.getByRole("button", { name: "Save and add reminder" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("heading", { name: "Schedule a reminder" }).waitFor();
+    const creationMs = Math.round(performance.now() - save);
+    await dialog.getByRole("button", { name: "Every night · 10 PM" }).click();
+    await dialog.getByRole("button", { name: /Save schedule/ }).click();
+    await dialog.waitFor({ state: "hidden" });
+    const savedRoutine = page.url();
+    await page.getByRole("button", { name: "Start routine" }).click();
+    await dialog.getByRole("heading", { name: "Family time" }).waitFor();
+    const next = performance.now();
+    await page.keyboard.press("ArrowRight");
+    await dialog.getByRole("heading", { name: "A heart open to learning" }).waitFor();
+    const transitionMs = Math.round(performance.now() - next);
+    expect(await dialog.locator('[lang="ar"][dir="rtl"]').count() === 1, "Arabic directions are missing");
+    await page.screenshot({ path: `${out}/routines-mobile-reader.png` });
+    await dialog.getByRole("button", { name: "Pause session" }).click();
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await context.setOffline(true);
+    await page.reload();
+    await page.getByRole("button", { name: "Resume session" }).click();
+    await dialog.getByRole("heading", { name: "A heart open to learning" }).waitFor();
+    await dialog.getByRole("button", { name: "Finish reading" }).click();
+    await dialog.getByRole("button", { name: "Leave unfinished" }).click();
+    await page.getByText("No sessions recorded yet.").waitFor();
+    await page.getByRole("button", { name: "Resume session" }).click();
+    await dialog.getByRole("button", { name: "Record completion" }).click();
+    await page.getByText("Recorded completion", { exact: true }).waitFor();
+    await page.goto(`${base}/today`);
+    await page.getByText(/Recorded today/).waitFor();
+    await page.goto(`${base}/journey`);
+    await page.getByRole("heading", { name: "Routine completions" }).waitFor();
+    expect(await page.getByRole("list", { name: "Recorded routine sessions" }).getByRole("listitem").count() === 1, "Journey did not show the exact voluntary completion");
+    await page.goto(savedRoutine);
+    await page.getByRole("button", { name: "Duplicate", exact: true }).click();
+    await page.getByRole("heading", { name: "Morning study (copy)" }).waitFor();
+    await page.getByRole("button", { name: "Move routine up" }).click();
+    expect((await page.getByRole("navigation", { name: "Your routines" }).getByRole("link").first().textContent()).includes("Morning study (copy)"), "routine order did not update");
+    await page.getByRole("button", { name: "Delete routine", exact: true }).click();
+    await page.getByRole("dialog", { name: "Delete routine?" }).getByRole("button", { name: "Delete routine" }).click();
+    await page.getByText("Recorded completion", { exact: true }).waitFor();
+    return `guest save ${creationMs} ms; keyboard step ${transitionMs} ms (browser automation included)`;
+  } finally { await context.close(); }
+});
+
 // 3. Signed-in flows (mocked Supabase) -----------------------------------------------------
 const supabaseConfigured = await (async () => {
   const { context, page } = await newPage(desktop, mock);
@@ -393,6 +469,67 @@ if (!supabaseConfigured) {
   mock.addUser("bilal@example.test", "another long password", "Bilal");
   let firstRecordedAt = 0;
   const accountState = `${out}/account-state.json`;
+
+  await check("routines: guest consent, durable signed-in outbox, cross-device sync and conflict detection", async () => {
+    const isolated = createMockSupabase();
+    const email = "routines@example.test", password = "routine test password";
+    isolated.addUser(email, password, "Routine Tester");
+    const context = await browser.newContext({ ...desktop, serviceWorkers: "allow", reducedMotion: "reduce" });
+    let second;
+    try {
+      await isolated.attach(context);
+      const page = await context.newPage();
+      await buildRoutine(page, "Account routine");
+      await page.getByRole("button", { name: "Preview routine" }).click();
+      await page.getByRole("button", { name: "Save routine", exact: true }).click();
+      await page.getByRole("heading", { name: "Account routine" }).waitFor();
+      const routineUrl = page.url();
+      await signIn(page, email, password);
+      const consent = page.getByRole("dialog", { name: "Bring your du’as with you." });
+      await consent.waitFor();
+      expect(isolated.rows("organizers").length === 0, "guest routines synced before consent");
+      await consent.getByRole("button", { name: "Save my du’as" }).click();
+      await page.getByText("Your du’as are saved to your account.").waitFor();
+      await page.goto(routineUrl);
+      await page.getByRole("heading", { name: "Account routine" }).waitFor();
+      await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+      await page.reload();
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+
+      second = await browser.newContext({ ...desktop, serviceWorkers: "block", storageState: await context.storageState(), reducedMotion: "reduce" });
+      await isolated.attach(second);
+      const other = await second.newPage();
+      await other.goto(routineUrl);
+      await other.getByRole("heading", { name: "Account routine" }).waitFor();
+      await other.getByRole("link", { name: "Edit sequence" }).click();
+      await other.getByLabel("Routine name").fill("Stale device edit");
+      await other.getByRole("button", { name: "Preview routine" }).click();
+
+      await context.setOffline(true);
+      isolated.offline = true;
+      await page.getByRole("link", { name: "Edit sequence" }).click();
+      await page.getByLabel("Routine name").fill("Edited offline");
+      await page.getByRole("button", { name: "Preview routine" }).click();
+      await page.getByRole("button", { name: "Save routine", exact: true }).click();
+      await page.getByRole("heading", { name: "Edited offline" }).waitFor();
+      await page.reload();
+      await page.getByRole("heading", { name: "Edited offline" }).waitFor();
+      expect(isolated.rows("organizers")[0].payload.routineState.routines[0].name === "Account routine", "offline edit reached the server");
+      const requests = isolated.log.length, sync = performance.now();
+      isolated.offline = false;
+      await context.setOffline(false);
+      await page.getByText("Changes are saved on this device and will sync when the connection returns.").waitFor({ state: "hidden" });
+      await page.getByText("Saving your du’as to your account…").waitFor({ state: "hidden" });
+      const syncMs = Math.round(performance.now() - sync);
+      expect(isolated.rows("organizers")[0].payload.routineState.routines[0].name === "Edited offline", "reconnect did not sync the draft");
+      const writes = isolated.log.slice(requests).filter(entry => entry === "PATCH organizers").length;
+      await other.getByRole("button", { name: "Save routine", exact: true }).click();
+      await other.getByText(/Another device changed your organizer/).waitFor();
+      expect(isolated.rows("organizers")[0].payload.routineState.routines[0].name === "Edited offline", "the stale edit overwrote the saved routine");
+      await page.screenshot({ path: `${out}/routines-desktop.png`, fullPage: true });
+      return `mock reconnect ${syncMs} ms; ${writes} organizer PATCH for the draft`;
+    } finally { await second?.close(); await context.close(); }
+  });
 
   await check("signed in: saving and recording sync to the (mock) database", async () => {
     const { context, page, errors } = await newPage(desktop, mock);

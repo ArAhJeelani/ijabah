@@ -40,6 +40,8 @@ Before adding content, verify the Arabic against the linked Qur’an verse or an
 
 Discover ranks sourced du’as using keywords, topic cues, and local semantic similarity. The installed PWA can search offline. The [intelligent search guide](docs/intelligent-dua-search.md) covers the index and the [search evaluation guide](docs/search-quality-evaluation.md) covers review, benchmarking, and the held-out split. Production builds emit HTML for Discover, Prophetic Du’as, and the topic pages. Set `VITE_SITE_URL` to the final public HTTPS origin when building to generate canonical links, `sitemap.xml`, and `robots.txt`. Serve the generated route files before the SPA fallback.
 
+The [personal routines guide](docs/personal-dua-routines.md) covers the routine builder, guided sessions, offline organizer sync, and the Supabase rollout for routine reminders.
+
 ## Future integration
 
 Keep account IDs, database access and synchronization in the collection state/repository layer. Add a versioned schema migration before changing stored fields. Prayer-provider integration needs separate evening/following-day requests, method selection, IANA timezone handling, error states and confirmed local timetable guidance.
